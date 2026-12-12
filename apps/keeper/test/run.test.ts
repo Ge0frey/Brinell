@@ -137,6 +137,19 @@ describe("keeper run", () => {
     expect(await runKeeper([target("Live A", Status.Safe)], deps({}, changed).d)).toMatchObject({ published: 1 });
   });
 
+  it("publishes a Replay Unsafe verdict with its figures, and republishes it only when they change", async () => {
+    const first = deps();
+    expect(await runKeeper([target("Replay", Status.Unsafe, Scenario.Replay)], first.d)).toMatchObject({ published: 1, underReview: 0 });
+    expect(first.calls.published[0]!.figures.ratioBps).toBe(11n);
+    expect(first.calls.disclosures).toHaveLength(0);
+
+    const dayOld = new Map<string, Existing>([["Replay", { figures: figures(Status.Unsafe), inputsHash: "x", engineVersion: 1, publishedAt: 1_765_540_800 - 86_400 }]]);
+    expect(await runKeeper([target("Replay", Status.Unsafe, Scenario.Replay)], deps({}, dayOld).d)).toMatchObject({ published: 0, unchanged: 1 });
+
+    const changed = new Map<string, Existing>([["Replay", { figures: { ...figures(Status.Unsafe), ratioBps: 82n }, inputsHash: "x", engineVersion: 1, publishedAt: 1_765_540_800 - 60 }]]);
+    expect(await runKeeper([target("Replay", Status.Unsafe, Scenario.Replay)], deps({}, changed).d)).toMatchObject({ published: 1 });
+  });
+
   it("logs counts only in its summary", async () => {
     const t = target("Live SECRET", Status.Unsafe);
     const { d } = deps();

@@ -1,5 +1,5 @@
 // One keeper run (F8): for each target, collect (retried once), compute, store the inputs, and publish when the
-// figures changed or the report is an hour old. A Live reserve that computes Unsafe goes out Under review with every
+// figures changed or the report is 45 minutes old. A Live reserve that computes Unsafe goes out Under review with every
 // figure withheld, and its figures go to the private disclosure log (F11). One failing target never stops the rest;
 // repeated Coingecko 429s end the run early so the next one carries on. Effects are passed in, so tests can inject
 // failures and a forced verdict.
@@ -7,7 +7,11 @@ import type { PublicKey } from "@solana/web3.js";
 import { Scenario, Status, type Computed, type ReportFigures, type ReportInputs } from "@brinell/engine";
 import type { Built, Disclosure, KeeperRun } from "@brinell/collect";
 
-export const REPUBLISH_AFTER_S = 3600;
+/**
+ * Unchanged figures are republished once the report is 45 minutes old, so a run on the 15-minute schedule keeps
+ * every Live report under an hour old.
+ */
+export const REPUBLISH_AFTER_S = 45 * 60;
 /** Targets in a row that fail on Coingecko 429s before the run stops. */
 export const RATE_LIMIT_STOP = 2;
 
@@ -116,7 +120,9 @@ async function runOne(t: Target, d: Deps): Promise<{ outcome: Outcome; underRevi
   }
   const prev = await d.existing(t);
   const age = prev ? now - prev.publishedAt : Infinity;
-  if (prev && sameFigures(prev.figures, figures) && age < REPUBLISH_AFTER_S) {
+  // A replay is history: its inputs never change, so its report is republished only when the engine's figures do.
+  const history = t.scenario === Scenario.Replay;
+  if (prev && sameFigures(prev.figures, figures) && (age < REPUBLISH_AFTER_S || history)) {
     d.detail(`${t.label}: ${Status[figures.status]}, figures unchanged and ${Math.round(age / 60)} min old`);
     return { outcome: "unchanged", underReview: unsafeLive };
   }
