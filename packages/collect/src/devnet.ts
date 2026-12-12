@@ -6,6 +6,7 @@ import { createMint, getAccount, getAssociatedTokenAddressSync, getOrCreateAssoc
 import { OracleKind, Scenario, Status, U64_MAX, type ReportFigures } from "@brinell/engine";
 import { brinellIdl, type Brinell } from "./idl/brinell.ts";
 import { vaultIdl, type BrinellVault } from "./idl/brinell_vault.ts";
+import { errorNumber, TEST_TOKEN_DECIMALS } from "./vault-ix.ts";
 
 // Under Node's ESM loader this package resolves to its CommonJS build, whose BN and Wallet sit on the default
 // export only; bundlers load its ESM build, which names them. Take whichever object carries them.
@@ -215,8 +216,7 @@ export async function depositInstruction(
     .instruction();
 }
 
-/** The vaults' test token: 6 decimals, minted by the demo signer. */
-export const TEST_TOKEN_DECIMALS = 6;
+export { TEST_TOKEN_DECIMALS };
 
 export async function createTestMint(connection: Connection, payer: Keypair, mintAuthority: PublicKey): Promise<PublicKey> {
   return createMint(connection, payer, mintAuthority, null, TEST_TOKEN_DECIMALS);
@@ -271,22 +271,7 @@ export async function sendDeposit(connection: Connection, signer: Keypair, v: On
   return { signature, state: "pending", errorCode: null };
 }
 
-/** brinell's guard errors, as a failed deposit's logs carry them. */
-export const GUARD_ERRORS: Record<number, string> = {
-  6000: "STALE",
-  6001: "UNSAFE",
-  6002: "UNTRUSTED_KEEPER",
-  6003: "REPORT_MISMATCH",
-};
-
-/** The custom error number in a failed transaction's logs, if any. */
-export function errorNumber(logs: readonly string[] | null | undefined): number | null {
-  for (const line of logs ?? []) {
-    const m = /Error Number: (\d+)/.exec(line) ?? /custom program error: 0x([0-9a-f]+)/i.exec(line);
-    if (m?.[1]) return line.includes("0x") ? parseInt(m[1], 16) : Number(m[1]);
-  }
-  return null;
-}
+export { GUARD_ERRORS, errorNumber } from "./vault-ix.ts";
 
 export { U64_MAX };
 

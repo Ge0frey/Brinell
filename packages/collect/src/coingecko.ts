@@ -1,9 +1,10 @@
-// Coingecko's onchain API (Analyst plan): a token's pools with their composition, and its trades over 24 h.
-// Results are cached for an hour (Upstash when configured, else memory) and kept 24 h as a fallback, with the time
-// they were fetched. A 429 or 5xx is retried with backoff. Neither the key nor raw responses are ever logged.
+// Coingecko's API (Analyst plan): a token's pools with their composition, its trades over 24 h, and a coin's hourly
+// OHLC history. Results are cached for an hour (history for 24 h; Upstash when configured, else memory) and kept 24 h
+// as a fallback, with the time they were fetched. A 429 or 5xx is retried with backoff. Neither the key nor raw responses are ever logged.
 import { redis } from "./redis.ts";
 
-const BASE = "https://pro-api.coingecko.com/api/v3/onchain";
+const ROOT = "https://pro-api.coingecko.com/api/v3";
+const BASE = `${ROOT}/onchain`;
 const NETWORK = "solana";
 const FRESH_S = 3600;
 const FALLBACK_S = 86_400;
@@ -57,10 +58,12 @@ export async function coingeckoCallsThisMonth(): Promise<number | null> {
   return Number((await r.get<number>(`cg:calls:${new Date().toISOString().slice(0, 7)}`)) ?? 0);
 }
 
-async function get(path: string, params: Record<string, string>): Promise<{ data: unknown; meta?: { next_cursor?: string | null }; included?: unknown[] }> {
+type Page = { data: unknown; meta?: { next_cursor?: string | null }; included?: unknown[] };
+
+async function get<T = Page>(path: string, params: Record<string, string>, base = BASE): Promise<T> {
   const key = process.env.COINGECKO_API_KEY;
   if (!key) throw new CoingeckoError("COINGECKO_API_KEY is not set", null);
-  const url = `${BASE}${path}?${new URLSearchParams(params)}`;
+  const url = `${base}${path}?${new URLSearchParams(params)}`;
   for (let attempt = 0; ; attempt++) {
     const res = await fetch(url, { headers: { "x-cg-pro-api-key": key, accept: "application/json" }, signal: AbortSignal.timeout(20_000) });
     const r = redis();
@@ -82,10 +85,10 @@ async function get(path: string, params: Record<string, string>): Promise<{ data
   }
 }
 
-/** An hourly-cached value with a 24 h fallback when Coingecko fails. */
-async function cached<T>(name: string, load: () => Promise<T>): Promise<Fetched<T>> {
+/** A cached value (fresh for an hour unless `freshS` says otherwise) with a 24 h fallback when Coingecko fails. */
+async function cached<T>(name: string, load: () => Promise<T>, freshS = FRESH_S): Promise<Fetched<T>> {
   const mem = memory.get(name);
-  if (mem && now() - mem.fetchedAt < FRESH_S) return { value: mem.value as T, fetchedAt: mem.fetchedAt, fromFallback: false };
+  if (mem && now() - mem.fetchedAt < freshS) return { value: mem.value as T, fetchedAt: mem.fetchedAt, fromFallback: false };
   const r = redis();
   if (r) {
     const hit = await r.get<{ value: T; fetchedAt: number }>(`cg:fresh:${name}`).catch(() => null);
@@ -99,8 +102,8 @@ async function cached<T>(name: string, load: () => Promise<T>): Promise<Fetched<
     memory.set(name, entry);
     if (r) {
       await Promise.all([
-        r.set(`cg:fresh:${name}`, entry, { ex: FRESH_S }),
-        r.set(`cg:last:${name}`, entry, { ex: FALLBACK_S }),
+        r.set(`cg:fresh:${name}`, entry, { ex: freshS }),
+        r.set(`cg:last:${name}`, entry, { ex: Math.max(FALLBACK_S, freshS) }),
       ]).catch(() => {});
     }
     return { ...entry, fromFallback: false };
@@ -181,4 +184,25 @@ export function tokenSellFlow(mint: string): Promise<Fetched<CgFlow>> {
     const coveredS = cursor ? Math.max(1, to - earliest) : 86_400;
     return { sellUsd, trades, anomalousExcluded: anomalous, coveredS };
   });
+}
+
+/** One hour of a coin's price: Coingecko's aggregate across its markets, in USD. Times are Unix seconds. */
+export interface CgCandle {
+  t: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+}
+
+/** A coin's hourly OHLC between two Unix times, from Coingecko's price across its markets. One call; history doesn't change, so it is cached 24 h. */
+export function coinHourlyOhlc(coinId: string, from: number, to: number): Promise<Fetched<CgCandle[]>> {
+  return cached(
+    `ohlc:${coinId}:${from}:${to}`,
+    async () => {
+      const rows = await get<number[][]>(`/coins/${coinId}/ohlc/range`, { vs_currency: "usd", from: String(from), to: String(to), interval: "hourly" }, ROOT);
+      return rows.map(([t, open, high, low, close]) => ({ t: Math.floor(t! / 1000), open: open!, high: high!, low: low!, close: close! }));
+    },
+    FALLBACK_S,
+  );
 }

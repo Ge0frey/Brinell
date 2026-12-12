@@ -5,7 +5,8 @@
   "type": "module",
   "description": "All I/O: Kamino and Scope readers, pool decoders, Coingecko client, Jupiter cross-check, devnet program client, input store.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./vault-ix": "./src/vault-ix.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",

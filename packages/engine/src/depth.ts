@@ -68,12 +68,26 @@ function rawRoundTrip(src: SourcePool, k: number): { loss: bigint; paid: bigint;
       const [rin, rout] = src.aToB ? [s.reserveB, s.reserveA] : [s.reserveA, s.reserveB];
       const pool: StableSwapPool = { amp: BigInt(s.amp), reserveIn: BigInt(rin), reserveOut: BigInt(rout), feeNumerator: BigInt(src.feeRate), feeDenominator: 1_000_000n };
       const target = stableSwapSpotPrice(pool) * k;
+      // The price after paying `amount` in. A push that all but drains the other side leaves balances the invariant's
+      // integer iteration can't settle on: such a push is past any target the search asks for.
+      const priceAfter = (amount: bigint): number => {
+        try {
+          const r = stableSwapExactIn(pool, amount);
+          return r.reserveOut <= 0n ? Infinity : stableSwapSpotPrice({ ...pool, reserveIn: r.reserveIn, reserveOut: r.reserveOut });
+        } catch {
+          return Infinity;
+        }
+      };
+      // Grow the push from one pool's worth until it passes the target, then bisect.
       let lo = 0n;
-      let hi = pool.reserveIn * 1000n;
+      let hi = pool.reserveIn > 0n ? pool.reserveIn : 1n;
+      for (let i = 0; i < 64 && priceAfter(hi) < target; i++) {
+        lo = hi;
+        hi *= 2n;
+      }
       for (let i = 0; i < 200 && hi - lo > 1n; i++) {
         const mid = (lo + hi) / 2n;
-        const r = stableSwapExactIn(pool, mid);
-        if (stableSwapSpotPrice({ ...pool, reserveIn: r.reserveIn, reserveOut: r.reserveOut }) < target) lo = mid;
+        if (priceAfter(mid) < target) lo = mid;
         else hi = mid;
       }
       const push = stableSwapExactIn(pool, hi);
@@ -86,7 +100,10 @@ function rawRoundTrip(src: SourcePool, k: number): { loss: bigint; paid: bigint;
 export function sourceRoundTrip(src: SourcePool, k: number): RoundTrip {
   const r = rawRoundTrip(src, k);
   const scale = 10 ** (src.aToB ? src.decimalsB : src.decimalsA);
-  return { lossUsd: (Number(r.loss) / scale) * src.paidUsd, pushUsd: (Number(r.paid) / scale) * src.paidUsd, outOfRange: r.outOfRange };
+  // On a fee-free curve, integer rounding can hand back a few base units more than the push paid: a round trip
+  // never earns, so its loss stops at zero.
+  const loss = r.loss > 0n ? r.loss : 0n;
+  return { lossUsd: (Number(loss) / scale) * src.paidUsd, pushUsd: (Number(r.paid) / scale) * src.paidUsd, outOfRange: r.outOfRange };
 }
 
 /** The push alone, in base units, with which mint goes in and which comes out: what a pinned quote is checked against. */
