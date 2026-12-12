@@ -216,6 +216,11 @@ export function MarketsView({ data }: { data: MarketsData }) {
             ? `Last report published at ${utc(data.lastPublishedAt)}, ${age(now - data.lastPublishedAt)} · ${data.rows.length} report${data.rows.length === 1 ? "" : "s"} on devnet`
             : "No report published yet"}
         </p>
+        <p>
+          {data.keeperRun
+            ? `Keeper last ran at ${utc(data.keeperRun.finishedAt)}, ${age(now - data.keeperRun.finishedAt)}: ${data.keeperRun.published} published, ${data.keeperRun.unchanged} unchanged${data.keeperRun.skipped ? `, ${data.keeperRun.skipped} skipped` : ""}`
+            : "The keeper's last run is unavailable"}
+        </p>
         <p className="attr">Pools and trades behind these figures: <a href="https://www.coingecko.com/en/api">Powered by Coingecko</a></p>
       </div>
     </>
