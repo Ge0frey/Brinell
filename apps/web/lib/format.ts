@@ -73,6 +73,7 @@ export const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;
 /** A time of day in UTC: "14:01 UTC". */
 export const utc = (t: number) => new Date(t * 1000).toISOString().slice(11, 16) + " UTC";
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
-export const explorerTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
+export const explorerTx = (sig: string, cluster: "devnet" | "mainnet" = "devnet") =>
+  `https://explorer.solana.com/tx/${sig}${cluster === "devnet" ? "?cluster=devnet" : ""}`;
 export const explorerAddress = (a: string, cluster: "devnet" | "mainnet" = "devnet") =>
   `https://explorer.solana.com/address/${a}${cluster === "devnet" ? "?cluster=devnet" : ""}`;

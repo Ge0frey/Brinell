@@ -49,9 +49,11 @@ export interface DrawOpts {
 }
 
 /** Variants by use: specimens draw a smaller dent that grows faster with the push. */
-export const KIND: Record<"spec" | "report", DrawOpts> = {
+export const KIND: Record<"spec" | "report" | "replay", DrawOpts> = {
   spec: { base: 0.04, k: 0.018 },
   report: {},
+  // the replay's pool is drawn thinned, with a smaller dent, so thin material stays visible around the push
+  replay: { base: 0.06, k: 0.008, thin: 0.8 },
 };
 
 function draw(canvas: HTMLCanvasElement, push: number, pool: PoolProfile, opts: DrawOpts) {

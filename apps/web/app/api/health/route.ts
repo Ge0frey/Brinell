@@ -48,7 +48,8 @@ export async function GET() {
   const day = (runs.value ?? []).filter((r) => now - r.finishedAt <= 86_400).sort((a, b) => a.finishedAt - b.finishedAt);
   const gaps = day.slice(1).map((r, i) => r.finishedAt - day[i]!.finishedAt);
   const last = runs.value?.[0] ?? null;
-  const listed = (reports.value ?? []).filter((r) => r.market !== TEST_MARKET.toBase58());
+  // The test market's forced reports and the replay (history, published once) aren't refreshed on the schedule.
+  const listed = (reports.value ?? []).filter((r) => r.market !== TEST_MARKET.toBase58() && r.scenario !== Scenario.Replay);
   const live = listed.filter((r) => r.scenario === Scenario.Live);
   const oldest = (xs: typeof listed) => (xs.length ? Math.max(...xs.map((r) => now - r.publishedAt)) : null);
 

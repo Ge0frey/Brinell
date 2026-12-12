@@ -194,7 +194,8 @@ export function MarketsView({ data }: { data: MarketsData }) {
       {data.rows.length === 0 && !data.devnetError && (
         <div className="empty-box">
           <h2>No reports yet</h2>
-          <p>The keeper hasn&apos;t published a report to devnet.</p>
+          <p>The keeper hasn&apos;t published a report to devnet. The replay works without one.</p>
+          <p className="acts"><Link className="go" href="/replay">Open the Solend replay →</Link></p>
         </div>
       )}
       {data.rows.length > 0 && shown.length === 0 && (
@@ -221,6 +222,7 @@ export function MarketsView({ data }: { data: MarketsData }) {
             ? `Keeper last ran at ${utc(data.keeperRun.finishedAt)}, ${age(now - data.keeperRun.finishedAt)}: ${data.keeperRun.published} published, ${data.keeperRun.unchanged} unchanged${data.keeperRun.skipped ? `, ${data.keeperRun.skipped} skipped` : ""}`
             : "The keeper's last run is unavailable"}
         </p>
+        <p className="later"><Link href="/replay">Solend replay</Link></p>
         <p className="attr">Pools and trades behind these figures: <a href="https://www.coingecko.com/en/api">Powered by Coingecko</a></p>
       </div>
     </>

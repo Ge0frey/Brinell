@@ -76,9 +76,11 @@ const withTimeout = <T,>(p: Promise<T>, ms: number, what: string) =>
 
 /**
  * Reports in the test market come from forced keeper runs that exercise the Under review path on devnet. They are
- * never listed; a local server shows them with BRINELL_SHOW_TEST_REPORTS=1.
+ * never listed; a local server shows them with BRINELL_SHOW_TEST_REPORTS=1. The replay is history with its own
+ * screen, so it isn't listed among the markets either.
  */
-const listed = (r: OnchainReport) => r.market !== TEST_MARKET.toBase58() || process.env.BRINELL_SHOW_TEST_REPORTS === "1";
+const listed = (r: OnchainReport) =>
+  r.scenario !== Scenario.Replay && (r.market !== TEST_MARKET.toBase58() || process.env.BRINELL_SHOW_TEST_REPORTS === "1");
 export const isTestMarket = (market: string) => market === TEST_MARKET.toBase58();
 
 const DEX_LABEL: Record<string, string> = { orca: "Orca Whirlpool", raydium: "Raydium CLMM", meteora: "Meteora DLMM" };
@@ -241,6 +243,9 @@ export interface VaultView {
   minRatioBps: string;
   maxAgeS: number;
   mint: string;
+  /** The vault's token account and guarded report: what a wallet's deposit names. */
+  tokenAccount: string;
+  report: string;
   collateral: Collateral;
 }
 
@@ -261,7 +266,7 @@ export async function loadVaults(): Promise<VaultView[]> {
     } catch {
       k = null;
     }
-    out.push({ key, address: v.address, minRatioBps: v.minRatioBps.toString(), maxAgeS: v.maxAgeS, mint: v.mint, collateral: collateral(r, k, now) });
+    out.push({ key, address: v.address, minRatioBps: v.minRatioBps.toString(), maxAgeS: v.maxAgeS, mint: v.mint, tokenAccount: v.tokenAccount, report: v.report, collateral: collateral(r, k, now) });
   }
   return out;
 }

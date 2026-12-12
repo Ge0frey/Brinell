@@ -180,6 +180,7 @@ pre.code-block { padding: var(--space-4) var(--space-5); background: var(--color
 .lic .gap { stroke: var(--color-text-muted); stroke-width: 1; }
 .lic .price { fill: none; stroke: var(--color-text); stroke-width: 1.5; }
 .lic .event { stroke: var(--color-danger); stroke-width: 1; stroke-dasharray: 3 3; }
+.lic .dot-danger { fill: var(--color-danger); }
 
 /* ===================================================================
    Landing
@@ -433,6 +434,7 @@ pre.code-block { padding: var(--space-4) var(--space-5); background: var(--color
 .pools th { text-align: right; padding: var(--space-2) var(--space-3); font: 400 var(--text-xs)/1.3 var(--font-text); color: var(--color-text-muted); }
 .pools td { text-align: right; padding: var(--space-3); border-top: 1px solid var(--color-border); font-family: var(--font-reading); font-size: var(--reading-xs); }
 .pools td a { white-space: nowrap; }
+.pools td:first-child small { display: block; margin-top: 2px; font: 400 var(--reading-xs)/1.2 var(--font-reading); color: var(--color-text-muted); }
 .pools th:first-child, .pools td:first-child { text-align: left; font-family: var(--font-text); font-size: var(--text-sm); }
 .formula { margin-top: var(--space-4); font: 400 var(--reading-xs)/1.9 var(--font-reading); }
 .formula .reading { font-size: var(--reading-md); }
@@ -492,6 +494,10 @@ pre.code-block { padding: var(--space-4) var(--space-5); background: var(--color
 .signer-line { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); align-items: center; padding: var(--space-4) var(--space-5); background: var(--color-band); font: 400 var(--text-sm)/1.4 var(--font-text); }
 .signer-line strong { font-weight: 600; }
 .signer-choice { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); }
+/* An action in running text: styled as the links beside it, sized to a 44 px target */
+.act-link { display: inline-flex; align-items: center; min-height: 44px; margin: calc(var(--space-3) * -1) 0; padding: 0; background: none; border: 0; font: inherit; color: var(--color-link); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.22em; cursor: pointer; }
+.act-link:hover { text-decoration-thickness: 2px; }
+.act-link:disabled { color: var(--color-text-muted); text-decoration: none; cursor: default; }
 .vaults { margin-top: var(--space-6); display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); }
 .slip { border-top: 1px solid var(--color-border-strong); padding-top: var(--space-4); display: grid; grid-template-columns: 1fr auto; gap: var(--space-4) var(--space-5); align-content: start; }
 .slip h2, .slip h3 { font: 500 var(--text-lg)/1.2 var(--font-text); }
@@ -531,7 +537,7 @@ pre.code-block { padding: var(--space-4) var(--space-5); background: var(--color
 .facts { margin-top: var(--space-5); grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .replay .verdict .reading { color: var(--color-danger); }
 .replay-grid { margin-top: var(--space-7); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-7); }
-.replay-grid h3, .notes h3 { font: 500 var(--text-lg)/1.2 var(--font-text); }
+.replay-grid h2, .replay-grid h3, .notes h2, .notes h3 { font: 500 var(--text-lg)/1.2 var(--font-text); }
 .notes { margin-top: var(--space-8); max-width: 52em; }
 .notes ul { margin-top: var(--space-3); display: grid; gap: var(--space-2); font: 400 var(--text-sm)/1.55 var(--font-text); color: var(--color-text-muted); }
 .notes li::before { content: "– "; }

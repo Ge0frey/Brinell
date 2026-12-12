@@ -6,6 +6,7 @@ const SCREENS = [
   { href: "/markets", label: "Markets", match: "/markets" },
   { href: "/report", label: "Report", match: "/reserves" },
   { href: "/vault", label: "Vault check", match: "/vault" },
+  { href: "/replay", label: "Replay", match: "/replay" },
 ];
 
 export function Rail() {
