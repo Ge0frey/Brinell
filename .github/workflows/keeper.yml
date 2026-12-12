@@ -1,10 +1,11 @@
-# The keeper (F8): every 15 minutes, compute every tracked reserve and publish the reports that changed or are an
-# hour old. Its log is public, so the keeper prints counts only; GitHub also masks every secret below.
+# The keeper (F8): every 15 minutes, compute every tracked reserve and publish the reports that changed or are 45
+# minutes old. Its log is public, so the keeper prints counts only; GitHub also masks every secret below.
 name: keeper
 
 on:
   schedule:
-    - cron: "*/15 * * * *"
+    # Off the quarter hours: GitHub delays and drops scheduled runs most at the top of the hour.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
 # One run at a time: a slow run is never overlapped by the next.
