@@ -1,0 +1,274 @@
+{
+ "id": "solend-usdh",
+ "about": "Solend's USDH loss of 2 November 2022, rebuilt from onchain history: each value is read from the transaction or account it cites. Token amounts are base units.",
+ "sources": {
+  "theBlock": {
+   "title": "The Block: Solend exploited for $1.26M",
+   "url": "https://www.theblock.co/post/182055/solend-exploited-attack"
+  }
+ },
+ "incident": {
+  "date": "2022-11-02",
+  "badDebtUsd": 1260000,
+  "badDebtSource": "theBlock",
+  "attacker": "61wJT43nWMUpDR92wC7pmo6xoJRh2s4kCYRBq4d5XQHZ",
+  "borrower": "HZXb5kAcU4twZjL75UA4pdSgwKk4xTL7gCKaijAfCWwW"
+ },
+ "pool": {
+  "dex": "saber",
+  "address": "MARpDPs5A7XiyCWPNH8GsMWPLxmwNn9SBmKvPa9LzgA",
+  "program": "SSwpkEEcbUqx4vtoEByFjSkhKdCT862DNVb52nZg1UZ",
+  "mintA": "USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX",
+  "mintB": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+  "symbolA": "USDH",
+  "symbolB": "USDC",
+  "decimalsA": 6,
+  "decimalsB": 6,
+  "vaultA": "6YjT74rmcfCpw8LSjPNx5JTmZoYLGrTKnf9arfSgZ4SR",
+  "vaultB": "F8GSmi3vA8M8TsybLya1LQ4n1aFHCRbZ6k437PeTdXtg",
+  "amp": "1000",
+  "ampSource": "the swap account: initial and target amp 1000 and 1000, never ramped",
+  "feeRate": 400,
+  "feeSource": "the twelve Saber swaps in the push and the unwind: each one's output matches the StableSwap maths with this fee kept in the pool, and misses fee-free maths by the fee; the swap account's trade fee is 4/10000 today",
+  "moments": [
+   {
+    "label": "Before the push",
+    "slot": 158759041,
+    "time": "2022-11-02T02:16:40Z",
+    "signature": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+    "side": "pre",
+    "usdh": "650280371387",
+    "usdc": "253221531068"
+   },
+   {
+    "label": "After the push",
+    "slot": 158759041,
+    "time": "2022-11-02T02:16:40Z",
+    "signature": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+    "side": "post",
+    "usdh": "993720252",
+    "usdc": "995923211265"
+   },
+   {
+    "label": "After the unwind",
+    "slot": 158759042,
+    "time": "2022-11-02T02:16:43Z",
+    "signature": "5MstzBttwP9xTJkfTDECErJTvwrTPQtFvxXsDQD9ukFHrX3tsrxGZtn67KPA86udP6UAEzBUmMGjkpt5EHe3peN2",
+    "side": "post",
+    "usdh": "431942035565",
+    "usdc": "472313162296"
+   }
+  ],
+  "swaps": [
+   {
+    "signature": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+    "in": "USDC",
+    "amountIn": "108000533678",
+    "amountOut": "108046418224"
+   },
+   {
+    "signature": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+    "in": "USDC",
+    "amountIn": "107843167300",
+    "amountOut": "107818227935"
+   },
+   {
+    "signature": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+    "in": "USDC",
+    "amountIn": "107584434817",
+    "amountOut": "107504738622"
+   },
+   {
+    "signature": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+    "in": "USDC",
+    "amountIn": "107240490645",
+    "amountOut": "107073359029"
+   },
+   {
+    "signature": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+    "in": "USDC",
+    "amountIn": "106779281073",
+    "amountOut": "106322288192"
+   },
+   {
+    "signature": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+    "in": "USDC",
+    "amountIn": "105999778218",
+    "amountOut": "99583612091"
+   },
+   {
+    "signature": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+    "in": "USDC",
+    "amountIn": "99253994466",
+    "amountOut": "12938007042"
+   },
+   {
+    "signature": "5MstzBttwP9xTJkfTDECErJTvwrTPQtFvxXsDQD9ukFHrX3tsrxGZtn67KPA86udP6UAEzBUmMGjkpt5EHe3peN2",
+    "in": "USDH",
+    "amountIn": "12935419591",
+    "amountOut": "98827763731"
+   },
+   {
+    "signature": "5MstzBttwP9xTJkfTDECErJTvwrTPQtFvxXsDQD9ukFHrX3tsrxGZtn67KPA86udP6UAEzBUmMGjkpt5EHe3peN2",
+    "in": "USDH",
+    "amountIn": "99136194455",
+    "amountOut": "105454147775"
+   },
+   {
+    "signature": "5MstzBttwP9xTJkfTDECErJTvwrTPQtFvxXsDQD9ukFHrX3tsrxGZtn67KPA86udP6UAEzBUmMGjkpt5EHe3peN2",
+    "in": "USDH",
+    "amountIn": "105754048279",
+    "amountOut": "106127805078"
+   },
+   {
+    "signature": "5MstzBttwP9xTJkfTDECErJTvwrTPQtFvxXsDQD9ukFHrX3tsrxGZtn67KPA86udP6UAEzBUmMGjkpt5EHe3peN2",
+    "in": "USDH",
+    "amountIn": "106399186863",
+    "amountOut": "106481846781"
+   },
+   {
+    "signature": "5MstzBttwP9xTJkfTDECErJTvwrTPQtFvxXsDQD9ukFHrX3tsrxGZtn67KPA86udP6UAEzBUmMGjkpt5EHe3peN2",
+    "in": "USDH",
+    "amountIn": "106723466125",
+    "amountOut": "106718485604"
+   }
+  ]
+ },
+ "attackerCost": {
+  "usdcRaw": "1282048074",
+  "usdhKeptRaw": "0",
+  "push": "54Q1vXxoKKbhAimsQV76MsiPciLLzhv3SdYL66mczV2kMmqj8baSj1Ym69HmwXmx7AQqwyu3mDnfKaKnh4hHNBaS",
+  "unwind": "5MstzBttwP9xTJkfTDECErJTvwrTPQtFvxXsDQD9ukFHrX3tsrxGZtn67KPA86udP6UAEzBUmMGjkpt5EHe3peN2",
+  "wallet": "61wJT43nWMUpDR92wC7pmo6xoJRh2s4kCYRBq4d5XQHZ"
+ },
+ "feed": {
+  "kind": "Switchboard v1 aggregator",
+  "address": "37NFcKPTgqUVx3gwTQ4c2Q94oJWk2xZy3NQUXtDixReb",
+  "before": {
+   "price": 0.998654,
+   "slot": 158758940,
+   "time": "2022-11-02T02:15:53Z",
+   "signature": "2YrwdCyzmhueeSdqqFwdan7MVkBZmzk9Q51816mvxCzqgtZtbRCBD9BSBsCyDGM5W7J2tiar7EjNgMMRSGqoVLSr"
+  },
+  "wave0216": {
+   "price": 8.4996055,
+   "slot": 158759044,
+   "time": "2022-11-02T02:16:45Z",
+   "signature": "4ywczjTFywKmik2hgzrG14PocF7BoDv2zFnzGkxjs58hu1WAVxw7GJHdiJMUf6mYZTNfvY3FWfEr5Z1kmGz6itSP"
+  },
+  "wave0253": {
+   "price": 12.881341,
+   "slot": 158763925,
+   "time": "2022-11-02T02:53:30Z",
+   "signature": "24yN9ZjZahMhVz3Pnvk2DQfExdTVo56U1VHyV8aonYXDF6KKJCmunaomuP2Xq2JesxFsVYVojfeMtMWH8Wy2kUav"
+  }
+ },
+ "reserve": {
+  "marketName": "Solend Stable pool",
+  "market": "GktVYgkstojYd8nVXGXKJHi7SstvgZ6pkQqQhUPD7y7Q",
+  "address": "NoTf6a9khWa5cCh6v5RRronH7YuatY7gDWmdKUPoBhM",
+  "mint": "USDH1SM1ojwWUga67PGrgFWUHibbjqMvuMaDkRJTgkX",
+  "symbol": "USDH",
+  "decimals": 6,
+  "ltvPct": 95,
+  "liquidationThresholdPct": 97,
+  "depositLimit": "5000000000000",
+  "borrowLimit": "18446744073709551615",
+  "configSignature": "m892wn7P3UBmGpG98tFsqdNp4FJPTL826L2iMXKunma7zB4MNHjKANQCCZYi6JyA7mtN9MsjLZtmFMPYtNMdrXT",
+  "configTime": "2022-11-01T05:38:02Z",
+  "supplyVault": "BMgsTqMrAYg2mvpqWYYkzUDjhVmipZjVMGRFE9z5y8GF",
+  "deposits": {
+   "value": "472200928952",
+   "signature": "3rJSEKHZ6fhmtCW4b9biaR6xt7tBuxEiYyyWEnxBw6mzT52gkMA2cUpNCNxQkgXePjPpFHz4LnGriQCPaRbpns2H",
+   "slot": 158739297,
+   "time": "2022-11-01T23:43:35Z",
+   "side": "post",
+   "account": "BMgsTqMrAYg2mvpqWYYkzUDjhVmipZjVMGRFE9z5y8GF"
+  }
+ },
+ "borrowables": [
+  {
+   "reserve": "JCRDg9T5mUUxazdJ2nGWDN2pdcXVQc5VM8XDp1DW6Aoa",
+   "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "symbol": "USDC",
+   "decimals": 6,
+   "supplyVault": "z7yTesDCUkvheHnULMjS6dggiiVczpX5JjfTx5atRgQ",
+   "available": "211099308046",
+   "signature": "36fJ7ThWBhdd3NP4UatHY4e1Hzz3KRN1481jE4CHce8aiRFRRD2jEc5rHriUVifHP7jDVath1oh2p1JTg8zd6By5",
+   "side": "pre",
+   "priceUsd": 1
+  }
+ ],
+ "wave": [
+  {
+   "signature": "45HGJHJmtV3hGaxfAU2udRchQpVUnKBPMKafU7zXoGoLhnBN7kq2r9e5XzjQNAxwh2wo9hmfmjXpRXCoUyazgU34",
+   "slot": 158759045,
+   "time": "2022-11-02T02:16:45Z",
+   "market": "7tiNvRHSjYDfc6usrWnSNPyuN68xQfKs1ZG2oqtR5F46",
+   "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "symbol": "USDC",
+   "amount": "112500000000",
+   "decimals": 6
+  },
+  {
+   "signature": "47Kx2zbjz9zLjr8Ts8LRBRqLeLRG97NSH6qHKBURxezvKouVnSDX5j97r2BM6LWCZ8TsTxGQfmPjSDMs4c6Mnsdx",
+   "slot": 158759046,
+   "time": "2022-11-02T02:16:45Z",
+   "market": "Epa6Sy5rhxCxEdmYu6iKKoFjJamJUJw8myjxuhfX2YJi",
+   "mint": "9n4nbM75f5Ui33ZbPYXn59EwSgE8CGsHtAeTH5YFeJ9E",
+   "symbol": "soBTC",
+   "amount": "5000000",
+   "decimals": 6
+  },
+  {
+   "signature": "3PYQSWAog1az8DxwBt6bjo3hc9QHeMcdWXPSp3wCuUWghbPgC2KUbg9ZtsMLBNBf9Pu9VwHgPxqzsJauVgFRQzVH",
+   "slot": 158759046,
+   "time": "2022-11-02T02:16:45Z",
+   "market": "Epa6Sy5rhxCxEdmYu6iKKoFjJamJUJw8myjxuhfX2YJi",
+   "mint": "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So",
+   "symbol": "mSOL",
+   "amount": "500000000000",
+   "decimals": 9
+  },
+  {
+   "signature": "2YZ2rfjDGoYusEgfUQALKNHPCiT9q8cYMBid2DzDAQpCK9xFZJKg8LswD7HY61dbpswMo9kQD6eLhyrdUepw5t49",
+   "slot": 158759046,
+   "time": "2022-11-02T02:16:45Z",
+   "market": "Epa6Sy5rhxCxEdmYu6iKKoFjJamJUJw8myjxuhfX2YJi",
+   "mint": "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs",
+   "symbol": "ETH (Wormhole)",
+   "amount": "3750000000",
+   "decimals": 8
+  },
+  {
+   "signature": "36fJ7ThWBhdd3NP4UatHY4e1Hzz3KRN1481jE4CHce8aiRFRRD2jEc5rHriUVifHP7jDVath1oh2p1JTg8zd6By5",
+   "slot": 158759046,
+   "time": "2022-11-02T02:16:45Z",
+   "market": "GktVYgkstojYd8nVXGXKJHi7SstvgZ6pkQqQhUPD7y7Q",
+   "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+   "symbol": "USDC",
+   "amount": "50000000000",
+   "decimals": 6
+  },
+  {
+   "signature": "3QmxHsbN3asDzfyZAHQL175VbS3K2cpgmQhP5Yd8U7mNcDZjmHpib7PyMGVRzTDutunekuKRBsnRd8aVjaab5aDH",
+   "slot": 158759046,
+   "time": "2022-11-02T02:16:45Z",
+   "market": "7tiNvRHSjYDfc6usrWnSNPyuN68xQfKs1ZG2oqtR5F46",
+   "mint": "7kbnvuGBxxj8AG9qp8Scn56muWGaRaFqxg1FsRp3PaFT",
+   "symbol": "UXD",
+   "amount": "100000000000",
+   "decimals": 6
+  },
+  {
+   "signature": "65ybtPHC1tHrera372NJW4CCQoTLoNnCdu9rkvNGHckxuYShmV9f79AdbDxauHuYKuXdy17hJBpd3aetFeSHeEaS",
+   "slot": 158759047,
+   "time": "2022-11-02T02:16:46Z",
+   "market": "Epa6Sy5rhxCxEdmYu6iKKoFjJamJUJw8myjxuhfX2YJi",
+   "mint": "mSoLzYCxHdYgdzU16g5QSh3i5K3z3KZK7ytfqcJm7So",
+   "symbol": "mSOL",
+   "amount": "500000000000",
+   "decimals": 9
+  }
+ ]
+}
