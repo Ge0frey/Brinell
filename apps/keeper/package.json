@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx --env-file-if-exists=../../.env src/index.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/publish.ts",
     "setup-devnet": "tsx --env-file-if-exists=../../.env src/setup-devnet.ts",
     "publish": "tsx --env-file-if-exists=../../.env src/publish.ts"
   },
