@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   if (!signer || !vaultAddr) return NextResponse.json({ error: "The demo signer isn't configured on this server." }, { status: 503 });
 
   const visitor = await visitorId();
-  if (!takeDeposit(visitor)) {
+  if (!(await takeDeposit(visitor))) {
     return NextResponse.json({ error: "busy", left: 0 }, { status: 429 });
   }
   const connection = devnetConnection();
@@ -35,9 +35,9 @@ export async function POST(req: Request) {
     }
     const result = await sendDeposit(connection, signer, vault, ONE_TOKEN);
     const after = result.state === "accepted" ? await testTokenBalance(connection, mint, signer.publicKey) : balance;
-    return NextResponse.json({ ...result, tokens: tokensOf(after), left: depositsLeft(visitor) });
+    return NextResponse.json({ ...result, tokens: tokensOf(after), left: await depositsLeft(visitor) });
   } catch (e) {
     console.error("demo deposit failed:", (e as Error).message);
-    return NextResponse.json({ error: "Devnet isn't responding. Nothing was sent.", left: depositsLeft(visitor) }, { status: 502 });
+    return NextResponse.json({ error: "Devnet isn't responding. Nothing was sent.", left: await depositsLeft(visitor) }, { status: 502 });
   }
 }
