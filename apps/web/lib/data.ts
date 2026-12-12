@@ -10,11 +10,14 @@ import {
   fetchVault,
   lastPublishSignature,
   loadInputs,
+  loadKeeperRun,
+  TEST_MARKET,
   mainnetRpc,
   totalDeposits,
   traceOracle,
   whatIfFor,
   type KaminoReserve,
+  type KeeperRun,
   type OnchainReport,
   type OraclePath,
   type StoredInputs,
@@ -71,6 +74,13 @@ export interface Collateral {
 const withTimeout = <T,>(p: Promise<T>, ms: number, what: string) =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${what} timed out after ${ms} ms`)), ms))]);
 
+/**
+ * Reports in the test market come from forced keeper runs that exercise the Under review path on devnet. They are
+ * never listed; a local server shows them with BRINELL_SHOW_TEST_REPORTS=1.
+ */
+const listed = (r: OnchainReport) => r.market !== TEST_MARKET.toBase58() || process.env.BRINELL_SHOW_TEST_REPORTS === "1";
+export const isTestMarket = (market: string) => market === TEST_MARKET.toBase58();
+
 const DEX_LABEL: Record<string, string> = { orca: "Orca Whirlpool", raydium: "Raydium CLMM", meteora: "Meteora DLMM" };
 
 async function kaminoFor(reports: OnchainReport[]) {
@@ -95,7 +105,7 @@ function collateral(r: OnchainReport, k: Awaited<ReturnType<typeof kaminoFor>> |
     scenario: scenarioName(r.scenario),
     token: w?.symbol ?? base?.symbol ?? r.collateralMint.slice(0, 4),
     decimals: base?.decimals ?? 6,
-    marketName: k?.marketNames.get(r.market) ?? r.market.slice(0, 4) + "…",
+    marketName: isTestMarket(r.market) ? "Test market, forced keeper run" : (k?.marketNames.get(r.market) ?? r.market.slice(0, 4) + "…"),
     deposited: !w && base ? totalDeposits(base).toString() : null,
     cap: w ? w.depositLimit.toString() : base ? base.depositLimit.toString() : null,
     ltvPct: w ? w.ltvPct : (base?.ltvPct ?? null),
@@ -113,6 +123,8 @@ export interface MarketsData {
   devnetError: string | null;
   kaminoError: string | null;
   lastPublishedAt: number | null;
+  /** The keeper's last run, counts only; null when it hasn't run or the store can't be read. */
+  keeperRun: KeeperRun | null;
 }
 
 let lastGood: MarketsData | null = null;
@@ -121,10 +133,10 @@ export async function loadMarkets(): Promise<MarketsData> {
   const now = Math.floor(Date.now() / 1000);
   let reports: OnchainReport[];
   try {
-    reports = await withTimeout(fetchReports(devnetConnection()), 10_000, "devnet reports");
+    reports = (await withTimeout(fetchReports(devnetConnection()), 10_000, "devnet reports")).filter(listed);
   } catch (e) {
     console.error("devnet read failed:", (e as Error).message);
-    return { ...(lastGood ?? { rows: [], readAt: now, kaminoError: null, lastPublishedAt: null }), devnetError: "Devnet couldn't be read." };
+    return { ...(lastGood ?? { rows: [], readAt: now, kaminoError: null, lastPublishedAt: null, keeperRun: null }), devnetError: "Devnet couldn't be read." };
   }
   let k: Awaited<ReturnType<typeof kaminoFor>> | null = null;
   let kaminoError: string | null = null;
@@ -135,12 +147,14 @@ export async function loadMarkets(): Promise<MarketsData> {
     kaminoError = "Kamino couldn't be read.";
   }
   const rows = reports.map((r) => collateral(r, k, now));
+  const keeperRun = await withTimeout(loadKeeperRun(), 5_000, "keeper status").catch(() => null);
   const data: MarketsData = {
     rows,
     readAt: now,
     devnetError: null,
     kaminoError,
     lastPublishedAt: reports.length ? Math.max(...reports.map((r) => r.publishedAt)) : null,
+    keeperRun,
   };
   if (!kaminoError) lastGood = data;
   return data;
@@ -193,7 +207,7 @@ export async function loadReport(reserve: string, scenario: ScenarioName): Promi
   const want = scenario === "whatif" ? Scenario.WhatIf : Scenario.Live;
   const connection = devnetConnection();
   const reports = await withTimeout(fetchReports(connection), 10_000, "devnet reports");
-  const r = reports.find((x) => x.reserve === reserve && x.scenario === want);
+  const r = reports.filter(listed).find((x) => x.reserve === reserve && x.scenario === want);
   if (!r) return null;
   let k: Awaited<ReturnType<typeof kaminoFor>> | null = null;
   try {
