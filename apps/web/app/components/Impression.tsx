@@ -1,0 +1,154 @@
+"use client";
+// The impression: a pool's liquidity as a field of cells, pressed by the push. Cells thin out where liquidity
+// thins, the dent widens with the push, and the rim around it is lit. A flat specimen with cut edges.
+import { useEffect, useRef } from "react";
+
+export interface PoolProfile {
+  c: number;
+  w: number;
+  lo: number;
+  hi: number;
+  seed: number;
+  floor: number;
+}
+
+/**
+ * A pool's liquidity profile: where its core sits, how wide, the range of its shelf. Until a pool's ticks are
+ * decoded for the drawing, the profile is seeded from the pool's address, so no two specimens look alike.
+ */
+export function profileFor(key: string): PoolProfile {
+  let h = 7;
+  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  const f = (n: number) => {
+    h = (Math.imul(h, 1103515245) + 12345) >>> 0;
+    return (((h >>> 8) % 1000) / 1000) * n;
+  };
+  return { c: f(0.5) - 0.25, w: 0.14 + f(0.28), lo: -0.25 - f(0.5), hi: 0.2 + f(0.5), seed: f(100), floor: 0.04 + f(0.08) };
+}
+
+function liquidity(u: number, p: PoolProfile) {
+  const core = Math.exp(-Math.pow((u - p.c) / p.w, 2));
+  const shelf = u > p.lo && u < p.hi ? 0.32 : 0.12;
+  const step = Math.floor((u + 1) * 23);
+  let jitter = (Math.sin(step * 12.9898 + p.seed) * 43758.5453) % 1;
+  jitter = jitter < 0 ? -jitter : jitter;
+  return Math.min(1, p.floor + 0.62 * core + shelf + 0.14 * jitter * (1 - core));
+}
+
+function rand(i: number, j: number) {
+  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+export interface DrawOpts {
+  cell?: number;
+  base?: number;
+  k?: number;
+  thin?: number;
+  reticle?: boolean;
+}
+
+/** Variants by use: specimens draw a smaller dent that grows faster with the push. */
+export const KIND: Record<"spec" | "report", DrawOpts> = {
+  spec: { base: 0.04, k: 0.018 },
+  report: {},
+};
+
+function draw(canvas: HTMLCanvasElement, push: number, pool: PoolProfile, opts: DrawOpts) {
+  const cw = canvas.clientWidth;
+  const ch = canvas.clientHeight;
+  if (!cw || !ch) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(cw * dpr);
+  canvas.height = Math.round(ch * dpr);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--color-dot").trim();
+  const light = css.getPropertyValue("--color-reading").trim();
+  const cell = opts.cell || Math.max(3, Math.round(Math.min(cw, ch) / 52));
+  const cx = cw / 2;
+  const cy = ch / 2;
+  const field = Math.min(cw, ch) * 0.5;
+  const r = field * ((opts.base ?? 0.16) + (opts.k ?? 0.011) * push);
+  const rim = cell * 3.2;
+  const thin = opts.thin || 1;
+  for (let y = cell / 2; y < ch; y += cell) {
+    for (let x = cell / 2; x < cw; x += cell) {
+      if (y < cell || y > ch - cell || x < cell || x > cw - cell) continue;
+      const L = liquidity((x - cx) / (cw * 0.5), pool) * thin;
+      const dist = Math.hypot(x - cx, y - cy);
+      let f: number;
+      let lit = false;
+      if (dist < r) f = 0.08 + 0.35 * Math.pow(dist / r, 4);
+      else if (dist < r + rim) {
+        f = 1 + 0.75 * Math.exp(-Math.pow((dist - r) / (rim * 0.45), 2));
+        lit = dist < r + rim * 0.55;
+      } else f = 1;
+      // where liquidity thins, the material breaks up
+      if (rand(x, y) > 0.35 + L * 0.75) continue;
+      const sz = cell * 0.82 * Math.min(1, L * f);
+      if (sz < 0.6) continue;
+      ctx.fillStyle = lit ? light : ink;
+      ctx.globalAlpha = lit ? 1 : 0.35 + 0.65 * L;
+      ctx.fillRect(Math.round(x - sz / 2), Math.round(y - sz / 2), sz, sz);
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (opts.reticle !== false) {
+    // the reading line: the dent's width, with its scale
+    ctx.strokeStyle = light;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - r, cy + 0.5);
+    ctx.lineTo(cx + r, cy + 0.5);
+    ctx.moveTo(cx - r + 0.5, cy - 9);
+    ctx.lineTo(cx - r + 0.5, cy + 10);
+    ctx.moveTo(cx + r - 0.5, cy - 9);
+    ctx.lineTo(cx + r - 0.5, cy + 10);
+    for (let tk = 1; tk < 10; tk++) {
+      const tx = cx - r + (2 * r * tk) / 10;
+      ctx.moveTo(tx, cy - 3);
+      ctx.lineTo(tx, cy + 4);
+    }
+    ctx.stroke();
+  }
+}
+
+export function Impression({
+  push,
+  poolKey,
+  kind,
+  className,
+  width,
+  height,
+}: {
+  push: number;
+  poolKey: string;
+  kind: keyof typeof KIND;
+  className?: string;
+  width: number;
+  height: number;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const pool = profileFor(poolKey);
+    const redraw = () => draw(canvas, push, pool, KIND[kind]);
+    redraw();
+    const ro = new ResizeObserver(redraw);
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, [push, poolKey, kind]);
+  return <canvas ref={ref} className={className} width={width} height={height} aria-hidden="true" />;
+}
+
+/** The dent a specimen shows: the thinner the margin, the larger the dent. */
+export function specimenPush(ratioBps: string, unbounded: boolean): number {
+  if (unbounded) return 0;
+  const ratio = Number(ratioBps) / 10_000;
+  return Math.min(40, Math.max(2, 40 / Math.max(ratio, 0.5)));
+}
