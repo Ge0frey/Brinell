@@ -5,3 +5,4 @@ export * from "./pools.ts";
 export * from "./oracle-path.ts";
 export * from "./devnet.ts";
 export * from "./scenarios.ts";
+export * from "./redis.ts";

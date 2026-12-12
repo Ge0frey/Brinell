@@ -19,6 +19,14 @@ export interface KaminoReserve {
   borrowFactorPct: number;
   depositLimit: bigint;
   borrowLimit: bigint;
+  /** Borrowing of this reserve outside any elevation group; U64 max = no limit. */
+  borrowLimitOutsideElevationGroup: bigint;
+  /** Borrowing against this reserve as collateral, per elevation group id (index = id − 1). */
+  borrowLimitAgainstInGroup: bigint[];
+  /** Borrowing is blocked above this utilization (percent); 0 = no block. */
+  utilizationLimitPct: number;
+  /** Usable as collateral only inside an elevation group. */
+  collateralOnlyInGroup: boolean;
   availableAmount: bigint;
   borrowedAmount: bigint; // floor of the scaled borrowed amount
   collateralMintSupply: bigint;
@@ -67,6 +75,10 @@ export function decodeReserve(addr: Address, data: Uint8Array): KaminoReserve {
     borrowFactorPct: Number(r.config.borrowFactorPct.toString()),
     depositLimit: BigInt(r.config.depositLimit.toString()),
     borrowLimit: BigInt(r.config.borrowLimit.toString()),
+    borrowLimitOutsideElevationGroup: BigInt(r.config.borrowLimitOutsideElevationGroup.toString()),
+    borrowLimitAgainstInGroup: r.config.borrowLimitAgainstThisCollateralInElevationGroup.map((b) => BigInt(b.toString())),
+    utilizationLimitPct: r.config.utilizationLimitBlockBorrowingAbovePct,
+    collateralOnlyInGroup: r.config.disableUsageAsCollOutsideEmode !== 0,
     availableAmount: BigInt(r.liquidity.totalAvailableAmount.toString()),
     borrowedAmount: borrowedSf / SF,
     collateralMintSupply: BigInt(r.collateral.mintTotalSupply.toString()),
@@ -104,9 +116,18 @@ export async function fetchAllReserves(rpc: MainnetRpc): Promise<KaminoReserve[]
   return accounts.map((a) => decodeReserve(a.pubkey, Buffer.from(a.account.data[0], "base64")));
 }
 
+export interface ElevationGroup {
+  id: number;
+  ltvPct: number;
+  /** The one reserve a position in this group may borrow. */
+  debtReserve: Address;
+  allowNewLoans: boolean;
+}
+
 export interface KaminoMarket {
   address: Address;
   name: string;
+  elevationGroups: ElevationGroup[];
 }
 
 export async function fetchMarkets(rpc: MainnetRpc, addresses: (Address | string)[]): Promise<KaminoMarket[]> {
@@ -117,7 +138,13 @@ export async function fetchMarkets(rpc: MainnetRpc, addresses: (Address | string
     res.value.forEach((acc, j) => {
       if (!acc) return;
       const m = LendingMarket.decode(Buffer.from(acc.data[0], "base64"));
-      out.push({ address: batch[j]!, name: bytesToName(m.name) });
+      out.push({
+        address: batch[j]!,
+        name: bytesToName(m.name),
+        elevationGroups: m.elevationGroups
+          .filter((g) => g.id !== 0)
+          .map((g) => ({ id: g.id, ltvPct: g.ltvPct, debtReserve: address(g.debtReserve.toString()), allowNewLoans: g.allowNewLoans !== 0 })),
+      });
     });
   }
   return out;
@@ -134,6 +161,20 @@ export async function fetchReserves(rpc: MainnetRpc, addresses: (Address | strin
     });
   }
   return out;
+}
+
+/** Every reserve of one lending market. */
+export async function fetchMarketReserves(rpc: MainnetRpc, market: Address | string): Promise<KaminoReserve[]> {
+  const accounts = await rpc
+    .getProgramAccounts(KLEND_PROGRAM, {
+      encoding: "base64",
+      filters: [
+        { dataSize: BigInt(Reserve.layout.span + 8) },
+        { memcmp: { offset: 32n, bytes: market.toString() as never, encoding: "base58" } },
+      ],
+    })
+    .send();
+  return accounts.map((a) => decodeReserve(a.pubkey, Buffer.from(a.account.data[0], "base64")));
 }
 
 /** Tokens deposited in a reserve, in base units: what is available plus what is borrowed. */
