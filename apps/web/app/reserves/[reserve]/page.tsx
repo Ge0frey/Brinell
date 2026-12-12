@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { whatIfFor, type LadderRow, type OraclePath } from "@brinell/collect";
-import { Status } from "@brinell/engine";
+import { whatIfFor, type OraclePath, type StoredInputs } from "@brinell/collect";
+import { Status, type Computed, type Move } from "@brinell/engine";
 import { DEX_LABEL, loadReport, type ReportData, type ScenarioName } from "@/lib/data";
-import { age, duration, explorerAddress, explorerTx, isUnbounded, pct, price, ratio, short, slot, tokens, usd, usdWhole } from "@/lib/format";
+import {
+  age, duration, explorerAddress, explorerTx, isUnbounded, pct, price, ratio, short, slot, tokens, usd, usdCompact, usdWhole, utc,
+} from "@/lib/format";
 import { FIXED_NOTE } from "@/lib/labels";
 import { LoadChart } from "../../components/Chart";
 import { CopyButton } from "../../components/CopyButton";
@@ -13,6 +15,11 @@ import { RetryButton } from "../../components/RetryButton";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Reserve report · Brinell" };
+
+const COINGECKO = "https://www.coingecko.com/en/api";
+const Attribution = ({ lead }: { lead?: string }) => (
+  <span className="attr">{lead}<a href={COINGECKO}>Powered by Coingecko</a></span>
+);
 
 function Head({ d, status }: { d: ReportData; status?: boolean }) {
   return (
@@ -35,14 +42,31 @@ function Head({ d, status }: { d: ReportData; status?: boolean }) {
   );
 }
 
+/** How the push gets past the TWAP check, in a few words. */
+function holdWords(m: Move, s: StoredInputs | null): string {
+  const h = m.hold;
+  if (h.path === "none") return s?.inputs.tokenInfo.twap === "off" ? "no TWAP check" : s?.inputs.tokenInfo.twap === "external" ? "within the TWAP limit" : "inside the TWAP band";
+  if (h.path === "spikes") return `${duration(h.seconds)}, ${h.samples} spikes`;
+  return `${duration(h.seconds)}, steady`;
+}
+
+function holdSentence(m: Move): string {
+  const h = m.hold;
+  if (h.path === "spikes") return ` held ${duration(h.seconds)} by ${h.samples} spikes, one every 30 s`;
+  if (h.path === "steady") return ` held ${duration(h.seconds)}`;
+  return " in one bundle";
+}
+
 function Verdict({ d, path }: { d: ReportData; path: OraclePath | null }) {
   const r = d.report;
   const unbounded = isUnbounded(r.ratioBps);
-  const worst = d.ladder?.find((x) => x.worst);
+  const worst = d.computed?.worst ?? null;
   const w = d.scenario === "whatif" ? whatIfFor(r.reserve) : null;
   const pool = w ? w.pool.label : path?.pool ? (path.nodes.find((n) => n.pool)?.name ?? DEX_LABEL[path.pool.dex]) : "its source pool";
   const statusWord = d.stale ? "Stale" : r.status === Status.Unsafe ? "Unsafe" : "Safe";
   const capSrc = d.scenario === "whatif" ? "the scenario's cap" : "today's cap";
+  const pays = BigInt(r.ratioBps) < 10_000n;
+  const borrowSymbol = d.stored?.inputs.borrowables.find((b) => Number(b.available) > 0)?.symbol;
   return (
     <section className="verdict" aria-label="Reading">
       <div>
@@ -58,8 +82,11 @@ function Verdict({ d, path }: { d: ReportData; path: OraclePath | null }) {
         ) : (
           <>
             <p className="reading-cap">
-              <b>{statusWord}.</b> Faking {d.token}&apos;s price costs {ratio(r.ratioBps).replace("×", "")} times what it pays, at the worst move: +{r.worstMoveBps / 100}%
-              {worst ? ` held ${duration(worst.holdS)}` : ""}.
+              <b>{statusWord}.</b>{" "}
+              {pays
+                ? `Faking ${d.token}'s price pays: it costs ${usd(r.costUsdMicro)} and returns ${usd(r.gainUsdMicro)} at the worst move, +${r.worstMoveBps / 100}%`
+                : `Faking ${d.token}'s price costs ${ratio(r.ratioBps).replace("×", "")} times what it pays, at the worst move: +${r.worstMoveBps / 100}%`}
+              {worst ? holdSentence(worst) : ""}.
             </p>
             <p className="formula-line">{ratio(r.ratioBps)} = cost {usd(r.costUsdMicro)} ÷ gain {usd(r.gainUsdMicro)}</p>
           </>
@@ -68,12 +95,20 @@ function Verdict({ d, path }: { d: ReportData; path: OraclePath | null }) {
           <dt>cost</dt>
           <dd>
             {unbounded ? "n/a" : usd(r.costUsdMicro)}
-            <span className="src">{unbounded ? "no push moves the price read" : worst ? `spot ${usdWhole(worst.spotCostUsd)} + hold ${usdWhole(worst.holdCostUsd)} at +${worst.pushPct}%` : "at the worst move"}</span>
+            <span className="src">
+              {unbounded ? "no push moves the price read" : worst ? `round trip ${usdWhole(worst.srcUsd)} + hold ${usdWhole(worst.hold.costUsd)} at +${Math.round(worst.x * 100)}%` : "at the worst move"}
+            </span>
           </dd>
           <dt>gain</dt>
           <dd>
             {usd(r.gainUsdMicro)}
-            <span className="src">{unbounded ? "the price read doesn't move" : `LTV ${d.ltvPct}% at the price read`}</span>
+            <span className="src">
+              {unbounded
+                ? "the price read doesn't move"
+                : worst
+                  ? `borrow ${usdCompact(worst.borrowedUsd)}${borrowSymbol ? ` ${borrowSymbol}` : ""} against ${tokens(BigInt(Math.round(worst.depositTokens * 10 ** d.decimals)), d.decimals)} ${d.token} at LTV ${d.ltvPct}%`
+                  : `LTV ${d.ltvPct}% at the price read`}
+            </span>
           </dd>
           <dt>margin</dt>
           <dd>
@@ -105,128 +140,200 @@ function Verdict({ d, path }: { d: ReportData; path: OraclePath | null }) {
   );
 }
 
-function Ladder({ rows, d }: { rows: LadderRow[]; d: ReportData }) {
+/** Why the reserve can't read a push, in a sentence. */
+function refusalWords(m: Move, d: ReportData, path: OraclePath | null): string {
+  const s = d.stored?.inputs;
+  const p0 = d.computed?.p0 ?? path?.priceNow ?? null;
+  const keeps = p0 == null ? "its last price" : price(p0);
+  if (m.refused === "heuristic") {
+    const upper = s?.tokenInfo.heuristicUpper;
+    return `The reserve refuses this price: ${price(m.read)} is above klend's heuristic bound${upper ? ` of ${price(upper)}` : ""}, so no borrow goes through at it. Nothing to gain.`;
+  }
+  if (m.refused === "twap") {
+    const twapName = path?.twapNodes[0] ? `#${path.twapNodes[0].index} ${path.twapNodes[0].name}` : "an average the pool doesn't feed";
+    return `klend refuses this price: ${price(m.read)} strays more than ${pct(s?.tokenInfo.maxTwapDivergenceBps ?? 0)} from the reserve's TWAP, ${twapName}, which no pool push moves. Nothing to gain.`;
+  }
+  const traced = path?.pushes.find((p) => Math.abs(p.pct - m.x * 100) < 1e-6)?.refusedBy;
+  if (traced) return `Scope refuses the update: entry #${traced.index}, ${traced.name}${traced.guard ? ` (${traced.guard})` : ""}, rejects a pool price this far off, so the reserve keeps reading ${keeps}. Nothing to gain.`;
+  if (path?.clamp) return `Scope entry #${path.clamp.entry} clamps the pushed price to #${path.clamp.to}, ${path.clamp.toName}, so the reserve keeps reading ${keeps}. Nothing to gain.`;
+  return `Scope's guards stop this push before the reserve reads it. Nothing to gain.`;
+}
+
+function Ladder({ c, d, path }: { c: Computed; d: ReportData; path: OraclePath | null }) {
+  const s = d.stored?.inputs;
+  const twap = s?.tokenInfo.twap ?? "off";
+  const allRefused = c.ladder.every((r) => r.move.refused);
+  const lead = allRefused
+    ? `What ${d.token}'s reserve reads when its pool is pushed, through Scope's guards and klend's heuristic bound.`
+    : twap === "off"
+      ? "Each push made on the source pool and unwound in one bundle: the reserve has no TWAP check."
+      : twap === "external"
+        ? "Each push made on the source pool and unwound in one bundle; klend refuses a price too far from its TWAP, which the pool doesn't feed."
+        : `Each push made on the source pool and held past the reserve's ${twap.replace("h", " h").replace("d", " d")} TWAP check: the cheaper of a steady hold and 30-second spikes.`;
   return (
     <section className="rep-sec rep-ladder" aria-labelledby="ladder-h">
       <div className="band-head">
         <h2 id="ladder-h">The ladder</h2>
-        <p>Each push held as long as the reserve&apos;s 1-hour TWAP check demands.{d.fixed && ` ${FIXED_NOTE}.`}</p>
+        <p>{lead}</p>
       </div>
       <table className="ladder">
         <thead>
           <tr><th scope="col">Push</th><th scope="col">Price read</th><th scope="col">Held for</th><th scope="col">Spot cost</th><th scope="col">Hold cost</th><th scope="col">Gain</th><th scope="col">Net profit</th><th scope="col">Pays?</th></tr>
         </thead>
         <tbody>
-          {rows.map((x) => {
-            const net = x.gainUsd - x.spotCostUsd - x.holdCostUsd;
+          {c.ladder.map((row) => {
+            const m = row.move;
             return (
-              <tr key={x.pushPct} className={x.worst ? "worst" : undefined}>
-                <td className="push">+{x.pushPct}%{x.worst && <small>the worst move</small>}</td>
-                <td data-l="Price read">{price(x.priceRead)}</td>
-                <td data-l="Held for">{duration(x.holdS)}</td>
-                <td data-l="Spot cost">{usdWhole(x.spotCostUsd)}</td>
-                <td data-l="Hold cost">{usdWhole(x.holdCostUsd)}</td>
-                <td data-l="Gain">{usdWhole(x.gainUsd)}</td>
-                <td data-l="Net profit">{usdWhole(net)}</td>
-                <td data-l="Pays?">{net > 0 ? "Yes" : "No"}</td>
+              <tr key={row.label} className={row.worst ? "worst" : undefined}>
+                <td className="push">{row.label}{(row.worst || row.note) && <small>{row.worst ? "the worst move" : row.note}</small>}</td>
+                {/* Scope keeps its last price when it refuses an update, so the reserve reads P0; klend reads a price, then refuses it. */}
+                <td data-l="Price read">{price(m.refused === "scope" ? c.p0 : m.read)}</td>
+                {m.refused ? (
+                  <td colSpan={6} className="refused">{refusalWords(m, d, path)}</td>
+                ) : (
+                  <>
+                    <td data-l="Held for">{holdWords(m, d.stored)}</td>
+                    <td data-l="Spot cost">{usdWhole(m.srcUsd)}{m.outOfRange && <span className="tag">past the depth read</span>}</td>
+                    <td data-l="Hold cost">{usdWhole(m.hold.costUsd)}</td>
+                    <td data-l="Gain">{usdWhole(m.gainUsd)}</td>
+                    <td data-l="Net profit">{usdWhole(m.profitUsd)}</td>
+                    <td data-l="Pays?">{m.pays ? "Yes" : "No"}</td>
+                  </>
+                )}
               </tr>
             );
           })}
         </tbody>
       </table>
+      {c.heuristicMaxX == null && !allRefused && (
+        <p className="ladder-note">No heuristic bound: Brinell searches every push to +{Math.round(c.moves.at(-1)!.x * 100)}% in 1% steps, and larger pushes keep paying.</p>
+      )}
     </section>
   );
 }
 
-/** A clamped chain: every push on the pool is stopped by a Scope guard before it reaches the reserve. */
-function ClampedLadder({ path, token }: { path: OraclePath; token: string }) {
-  const now = path.priceNow;
+function Pools({ d }: { d: ReportData }) {
+  const s = d.stored;
+  if (!s) return null;
+  const fetched = s.inputs.coingeckoFetchedAt;
+  const shown = [...s.meta.pools]
+    .filter((p) => p.role === "source" || p.reserveUsd >= 100)
+    .sort((a, b) => (a.role === b.role ? b.reserveUsd - a.reserveUsd : a.role === "source" ? -1 : 1));
+  const hidden = s.meta.pools.length - shown.length;
+  const src = s.inputs.sourcePool;
   return (
-    <section className="rep-sec rep-ladder" aria-labelledby="ladder-h">
+    <section className="rep-sec" aria-labelledby="pools-h">
       <div className="band-head">
-        <h2 id="ladder-h">The ladder</h2>
-        <p>What {token}&apos;s reserve reads when its pool is pushed, traced through Scope&apos;s guards now.</p>
+        <h2 id="pools-h">Coingecko&apos;s pools for {d.token}</h2>
+        <p>The source pool sets the price; the others drain a held price through arbitrage.</p>
       </div>
-      <table className="ladder">
-        <thead>
-          <tr><th scope="col">Push</th><th scope="col">Price read</th><th scope="col" colSpan={6} style={{ textAlign: "left" }}>Why</th></tr>
-        </thead>
-        <tbody>
-          {path.pushes.map((p) => (
-            <tr key={p.pct}>
-              <td className="push">+{p.pct}%</td>
-              <td data-l="Price read">{now == null ? "—" : price(p.read ?? now)}</td>
-              <td colSpan={6} className="refused">
-                {p.refusedBy
-                  ? `Scope refuses the update: entry #${p.refusedBy.index}, ${p.refusedBy.name}${p.refusedBy.guard ? ` (${p.refusedBy.guard})` : ""}, rejects a pool price this far off, so the reserve keeps reading ${now == null ? "its last price" : price(now)}. Nothing to gain.`
-                  : path.clamp
-                    ? `Scope entry #${path.clamp.entry} clamps the pushed price to #${path.clamp.to}, ${path.clamp.toName}. Nothing to gain.`
-                    : "The push doesn't reach the price read. Nothing to gain."}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {shown.length === 0 ? (
+        <p className="state-note"><span>Coingecko lists no Solana pool for {d.token}.</span></p>
+      ) : (
+        <table className="pools">
+          <caption>
+            <Attribution lead={`${s.meta.coingeckoFromFallback ? "Coingecko didn't answer; its last values, fetched" : "Fetched"} ${fetched ? utc(fetched) : "—"}${hidden > 0 ? ` · ${hidden} pool${hidden === 1 ? "" : "s"} under $100 not shown` : ""} · `} />
+          </caption>
+          <thead>
+            <tr><th scope="col">Pool</th><th scope="col">Liquidity</th><th scope="col">Composition</th><th scope="col">Fee</th><th scope="col">Role</th></tr>
+          </thead>
+          <tbody>
+            {shown.map((p) => {
+              const total = p.baseLiquidityUsd + p.quoteLiquidityUsd;
+              const [base, quote] = p.name.split(" / ");
+              const basePct = total > 0 ? Math.round((p.baseLiquidityUsd / total) * 100) : null;
+              const isSource = src != null && p.address === src.address;
+              return (
+                <tr key={p.address}>
+                  <td>{p.name} <small className="muted">{p.dex}</small><br /><a href={explorerAddress(p.address, "mainnet")} className="mono-s">{short(p.address)}</a></td>
+                  <td data-l="Liquidity">{usdCompact(p.reserveUsd)}</td>
+                  <td data-l="Composition">{basePct == null ? "—" : `${basePct}% ${base} · ${100 - basePct}% ${quote ?? ""}`}</td>
+                  <td data-l="Fee">{isSource ? `${(src.feeRate / 10_000).toFixed(2)}%` : "—"}</td>
+                  <td data-l="Role">{p.role}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </section>
   );
 }
 
-function Inputs({ d, path }: { d: ReportData; path: OraclePath | null }) {
+function Inputs({ d }: { d: ReportData }) {
   const r = d.report;
-  const w = d.scenario === "whatif" ? whatIfFor(r.reserve) : null;
-  const worst = d.ladder?.find((x) => x.worst);
+  const s = d.stored;
+  const i = s?.inputs;
+  const c = d.computed;
+  const worst = c?.worst ?? null;
   const unbounded = isUnbounded(r.ratioBps);
-  const g = path?.guards;
-  const rows: [string, string, string][] = w
-    ? [
-        ["LTV", `${w.ltvPct}%`, "the scenario"],
-        ["Deposit cap", `${tokens(w.depositLimit, d.decimals)} ${w.symbol}`, "the scenario, as on Kamino today"],
-        ["Price source", w.pool.label, `Orca Whirlpool ${short(w.pool.address)}, read directly`],
-        ["TWAP check", `${w.twap.replace("h", " h")}, kept`, "the scenario"],
-        ["Heuristic bound", "none", "the scenario"],
-      ]
-    : [
-        ["LTV", d.ltvPct == null ? "unavailable" : `${d.ltvPct}%`, "Kamino reserve, read now"],
-        ["Deposit cap, deposits", `${d.cap == null ? "unavailable" : tokens(d.cap, d.decimals)} · ${d.deposited == null ? "unavailable" : tokens(d.deposited, d.decimals)} ${d.token}`, "Kamino reserve, read now"],
-        ...(g
-          ? ([
-              ["Heuristic bounds", g.heuristicUpper ? `${price(g.heuristicLower ?? 0)}–${price(g.heuristicUpper)}` : "none", "Kamino token info, read now"],
-              ["TWAP chain, max divergence", g.twapChain.length ? `#${g.twapChain.join(", #")} · ${pct(g.maxTwapDivergenceBps)}` : "none", "Kamino token info, read now"],
-              ["Max price age", `${g.maxAgePriceS} s`, "Kamino token info, read now"],
-            ] as [string, string, string][])
-          : []),
-        ["Price now", path?.priceNow == null ? "unavailable" : price(path.priceNow), "Scope prices account, read now"],
-        ["Largest move a pool push reaches", path ? pct(Math.round(path.maxScopeMove * 10_000)) : "unavailable", "Scope's guards, traced now"],
-      ];
+  const cgAt = i?.coingeckoFetchedAt ? `, ${utc(i.coingeckoFetchedAt)}` : "";
+  const kaminoAt = i ? `Kamino reserve, slot ${slot(i.reserve.slot)}` : "Kamino reserve, read now";
+  const rows: [string, string, string][] = [];
+  if (i && c) {
+    const t = i.tokenInfo;
+    rows.push(["Price now, P0", price(c.p0), i.scope?.feed ? "Scope chain, as the reserve reads it" : `${d.whatIf ? "the scenario: " : ""}pool price × ${i.sourcePool?.paidUsdSource ?? "quote price"}`]);
+    rows.push(["LTV", `${i.reserve.ltvPct}%`, d.whatIf ? "the scenario" : kaminoAt]);
+    rows.push(["Deposit cap · deposits", `${tokens(i.reserve.depositLimit, i.reserve.decimals)} · ${tokens(i.reserve.totalDeposits, i.reserve.decimals)} ${d.token}`, kaminoAt]);
+    rows.push(["Heuristic bound", t.heuristicUpper ? `${price(t.heuristicLower ?? 0)}–${price(t.heuristicUpper)}` : "none", d.whatIf ? "the scenario" : "Kamino token info"]);
+    const twapText = t.twap === "off" ? "off" : t.twap === "external" ? `an average the pool doesn't feed · max divergence ${pct(t.maxTwapDivergenceBps)}` : `${t.twap} EMA of the pool · max divergence ${pct(t.maxTwapDivergenceBps)}`;
+    rows.push(["TWAP check", twapText, d.whatIf ? "the scenario, at today's divergence" : "Kamino token info, Scope"]);
+    if (i.sourcePool) {
+      const sp = i.sourcePool;
+      const ticks = sp.state.kind === "clmm" ? `${sp.state.ticks.length} initialized ticks` : sp.state.kind;
+      rows.push(["Source pool depth", `${DEX_LABEL[sp.dex] ?? sp.dex} ${short(sp.address)} · fee ${(sp.feeRate / 10_000).toFixed(2)}% · ${ticks}`, `mainnet, slot ${slot(sp.slot)}`]);
+      rows.push(["Price of the token a push pays", price(sp.paidUsd), sp.paidUsdSource]);
+    }
+    const drain = i.otherPools.reduce((a, p) => a + p.otherSideUsd, 0);
+    rows.push(["Arbitrage pools", `${i.otherPools.length} pools · ${usdCompact(drain)} on their other side`, `Coingecko pools${cgAt}`]);
+    rows.push(["Outside selling", i.flow ? `$${i.flow.sellUsdPerSecond.toFixed(4)}/s · ${i.flow.trades} trades, ${i.flow.anomalousExcluded} anomalous left out` : "none", `Coingecko trades, 24 h${cgAt}`]);
+    for (const b of i.borrowables) {
+      const left = BigInt(b.borrowLimitLeft) < BigInt(b.available) ? b.borrowLimitLeft : b.available;
+      rows.push([`Borrowable ${b.symbol}`, `${tokens(left, b.decimals)} of ${tokens(b.available, b.decimals)} available · borrow factor ${b.borrowFactorPct}%`, `Kamino reserve ${short(b.reserve)}`]);
+    }
+    const x = s.meta.crossCheck;
+    if (x) rows.push(["Depth check at +25%", x.ratio != null ? `engine ÷ Jupiter = ${x.ratio.toFixed(4)}` : `not cross-checked: ${x.reason}`, `Jupiter quote pinned to the pool, ${utc(x.checkedAt)}`]);
+  }
   return (
     <section className="rep-sec" aria-labelledby="formula-h">
       <div className="band-head">
         <h2 id="formula-h">How this was computed</h2>
-        <p>Every input, its value, and where it was read.</p>
+        <p>Every input, its value, and where it was read. {i && i.coingeckoFetchedAt && <Attribution lead="Coingecko values: " />}</p>
       </div>
       <div className="formula">
-        {unbounded ? (
+        {unbounded || !worst ? (
           <>
-            <p>price read(+10%, +25%, +50%) = price now: Scope&apos;s guards stop every push</p>
+            <p>price read(+10%, +25%, +50%) = price now: the reserve&apos;s guards stop every push</p>
             <p>gain = $0 at every push</p>
             <p>cost ÷ gain = <span className="reading">∞</span></p>
           </>
         ) : (
           <>
-            {worst && <p>cost(+{worst.pushPct}%) = spot {usdWhole(worst.spotCostUsd)} + hold {usdWhole(worst.holdCostUsd)} = {usd(r.costUsdMicro)}</p>}
-            {worst && <p>gain(+{worst.pushPct}%) = borrowable at the read price − the deposit&apos;s cost = {usd(r.gainUsdMicro)}</p>}
+            <p>P0 = {price(c!.p0)}; the push reads P0 × {(1 + worst.x).toFixed(2)} = {price(worst.read)}</p>
+            <p>
+              cost(+{Math.round(worst.x * 100)}%) = round trip {usdWhole(worst.srcUsd)} + hold {usdWhole(worst.hold.costUsd)}
+              {worst.hold.path === "spikes" && ` (${worst.hold.samples} spikes to ${price(c!.p0 * worst.hold.spikeLevel!)} × ${usdWhole(worst.hold.spikesUsd / worst.hold.samples)})`}
+              {worst.hold.path === "steady" && ` (arbitrage ${usdWhole(worst.hold.leakUsd)} + selling ${usdWhole(worst.hold.flowUsd)})`} = {usd(r.costUsdMicro)}
+            </p>
+            <p>gain(+{Math.round(worst.x * 100)}%) = borrowed {usdWhole(worst.borrowedUsd)} − deposit {tokens(BigInt(Math.round(worst.depositTokens * 10 ** d.decimals)), d.decimals)} {d.token} × P0 = {usd(r.gainUsdMicro)}</p>
             <p>cost ÷ gain = <span className="reading">{ratio(r.ratioBps)}</span></p>
           </>
         )}
       </div>
-      <table className="inputs">
-        <caption className="sr-only">Inputs</caption>
-        <tbody>
-          {rows.map(([name, v, from]) => (
-            <tr key={name}><td>{name}</td><td className="v">{v}</td><td className="from">{from}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      {i ? (
+        <table className="inputs">
+          <caption className="sr-only">Inputs</caption>
+          <tbody>
+            {rows.map(([name, v, from]) => (
+              <tr key={name}><td>{name}</td><td className="v">{v}</td><td className="from">{from}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="state-note"><span>{d.inputsNote ?? (d.fixed ? `${FIXED_NOTE}: there are no inputs behind them.` : "No inputs are stored for this report.")}</span></p>
+      )}
+      {s && s.meta.depthNotes.length > 0 && <p className="ladder-note">{s.meta.depthNotes.join(". ")}.</p>}
+      {s && s.meta.coingeckoFromFallback && <p className="ladder-note">Coingecko didn&apos;t answer when these inputs were built; its values are the last it gave, with their fetch time.</p>}
     </section>
   );
 }
@@ -234,16 +341,21 @@ function Inputs({ d, path }: { d: ReportData; path: OraclePath | null }) {
 function PathPanel({ d, path, error }: { d: ReportData; path: OraclePath | null; error: string | null }) {
   const w = d.scenario === "whatif" ? whatIfFor(d.report.reserve) : null;
   if (w) {
+    const sp = d.stored?.inputs.sourcePool;
+    const t = d.stored?.inputs.tokenInfo;
     return (
       <section className="rep-sec" aria-labelledby="path-h">
         <h2 id="path-h">Oracle path</h2>
         <ol className="path">
           <li><span className="layer-name">reserve</span><b>{w.symbol}, what-if</b><span className="d">LTV {w.ltvPct}% · cap {tokens(w.depositLimit, d.decimals)}</span></li>
-          <li><span className="layer-name">guards</span><b>TWAP only</b><span className="d">{w.twap.replace("h", " h")} TWAP check kept · no heuristic bound · no Pyth clamp</span></li>
-          <li><span className="layer-name">scope</span><b>One entry</b><span className="d">OrcaWhirlpoolAtoB, the pool alone</span></li>
+          <li><span className="layer-name">guards</span><b>TWAP only</b><span className="d">{w.twap.replace("h", " h")} TWAP check kept{t ? ` (max divergence ${pct(t.maxTwapDivergenceBps)})` : ""} · no heuristic bound · no Pyth clamp</span></li>
+          <li><span className="layer-name">scope</span><b>One entry</b><span className="d">{sp?.aToB === false ? "OrcaWhirlpoolBtoA" : "OrcaWhirlpoolAtoB"}, the pool alone</span></li>
           <li>
             <span className="layer-name">pool</span><b>{w.pool.label}</b>
-            <span className="d"><a href={explorerAddress(w.pool.address, "mainnet")}>{short(w.pool.address)}</a></span>
+            <span className="d">
+              <a href={explorerAddress(w.pool.address, "mainnet")}>{short(w.pool.address)}</a>
+              {sp && ` · fee ${(sp.feeRate / 10_000).toFixed(2)}%`}
+            </span>
           </li>
         </ol>
       </section>
@@ -267,7 +379,7 @@ function PathPanel({ d, path, error }: { d: ReportData; path: OraclePath | null;
         <li>
           <span className="layer-name">guards</span><b>Heuristic, TWAP, divergence</b>
           <span className="d">
-            {g.heuristicUpper ? `${price(g.heuristicLower ?? 0)}–${price(g.heuristicUpper)}` : "no heuristic"} · {g.twapChain.length ? `TWAP #${g.twapChain.join(", #")}` : "no TWAP"} · {pct(g.maxTwapDivergenceBps)} · max age {g.maxAgePriceS} s
+            {g.heuristicUpper ? `${price(g.heuristicLower ?? 0)}–${price(g.heuristicUpper)}` : "no heuristic"} · {g.twapChain.length ? `TWAP #${g.twapChain.join(", #")}${path.twapPeriod ? ` (${path.twapPeriod} EMA of the pool)` : path.twapExternal ? ` (${path.twapNodes[0]?.type ?? "external"}: the pool doesn't feed it)` : ""}` : "no TWAP"} · {pct(g.maxTwapDivergenceBps)} · max age {g.maxAgePriceS} s
           </span>
         </li>
         <li>
@@ -310,7 +422,15 @@ function OnchainPanel({ d }: { d: ReportData }) {
         <div className="fld">
           <dt>Inputs hash</dt>
           <dd>{/^0+$/.test(r.inputsHash) ? "none" : `${r.inputsHash.slice(0, 8)}…${r.inputsHash.slice(-4)}`}</dd>
-          <dd className="src">engine version {r.engineVersion}{d.fixed ? `: ${FIXED_NOTE.toLowerCase()}` : ""}</dd>
+          <dd className="src">
+            engine version {r.engineVersion}
+            {d.fixed ? `: ${FIXED_NOTE.toLowerCase()}` : d.stored ? ` · inputs kept until ${utc(d.stored.storedAt + 86_400)}` : ""}
+          </dd>
+          {d.match != null && (
+            <dd className={`src ${d.match ? "st-safe" : "st-unsafe"}`}>
+              {d.match ? "The engine, re-run on the stored inputs, gives these figures." : "The engine, re-run on the stored inputs, gives different figures."}
+            </dd>
+          )}
         </div>
       </dl>
     </section>
@@ -396,11 +516,15 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
         <>
           <Head d={d} />
           <Verdict d={d} path={path} />
-          {d.ladder && <LoadChart rows={d.ladder} ratioBps={r.ratioBps} heuristicPct={null} />}
-          {d.ladder ? <Ladder rows={d.ladder} d={d} /> : path && path.pushes.length > 0 && <ClampedLadder path={path} token={d.token} />}
+          {d.computed && <LoadChart computed={d.computed} ratioBps={r.ratioBps} />}
+          {d.computed && d.computed.ladder.length > 0 && <Ladder c={d.computed} d={d} path={path} />}
+          {!d.computed && d.inputsNote && (
+            <p className="state-note" role="status"><span>{d.inputsNote} The figures above are the onchain report&apos;s.</span></p>
+          )}
           <div className="rep-body">
             <div className="rep-main">
-              <Inputs d={d} path={path} />
+              <Pools d={d} />
+              <Inputs d={d} />
             </div>
             <aside className="rep-side" aria-label="Oracle path and onchain report">
               <PathPanel d={d} path={path} error={d.pathError} />

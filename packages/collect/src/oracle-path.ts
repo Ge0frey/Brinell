@@ -1,6 +1,6 @@
 // The path from a Kamino reserve to the price it reads: klend's guards, the Scope entries, and the pool at the bottom.
 import { address } from "@solana/kit";
-import { chainPrice, maxScopeMove, OracleKind, pushedPrice } from "@brinell/engine";
+import { chainPrice, maxScopeMove, OracleKind, pushedPrice, type StoredScopeEntry } from "@brinell/engine";
 import type { KaminoReserve } from "./kamino.ts";
 import type { MainnetRpc } from "./rpc.ts";
 import { fetchScopeFeeds, loadPrices, poolsIn, resolveEntry, type ScopeEntry, type ScopeFeed } from "./scope.ts";
@@ -23,6 +23,12 @@ export interface OraclePath {
   feed: string | null;
   nodes: PathNode[];
   twapNodes: PathNode[];
+  /** The price chain as the inputs store it: what the engine re-checks every push against. */
+  entries: StoredScopeEntry[];
+  /** The period of a Scope EMA in the TWAP chain that averages a pool ("1h", "8h"...): a push moves it, slowly. */
+  twapPeriod: string | null;
+  /** The TWAP chain averages no pool (a Pyth EMA, say): a pool push can't move it at all. */
+  twapExternal: boolean;
   pool: { dex: string; direction: string; address: string } | null;
   /** The price the chain reads now (product of its entries). */
   priceNow: number | null;
@@ -74,6 +80,30 @@ function refusedBy(e: ScopeEntry, m: number): ScopeEntry | null {
   return pushedPrice(e, m) == null ? e : null;
 }
 
+/** A resolved entry, reduced to what the engine and the display need. */
+export function storeEntry(e: ScopeEntry): StoredScopeEntry {
+  const ref = (x: ScopeEntry | null) => x && { index: x.index, price: x.price };
+  return {
+    index: e.index,
+    name: e.name,
+    type: e.type,
+    price: e.price,
+    pool: e.pool ? e.pool.address.toString() : null,
+    twapPeriod: e.twapPeriod,
+    sources: e.sources.map(storeEntry),
+    maxDivergenceBps: e.maxDivergenceBps,
+    cap: ref(e.cap),
+    floor: ref(e.floor),
+    refPrice: e.refPrice && { entry: ref(e.refPrice.entry)!, toleranceBps: e.refPrice.toleranceBps },
+  };
+}
+
+/** The period of a Scope TWAP entry that averages a pool, searched through the entry's sources. */
+function periodIn(e: ScopeEntry): string | null {
+  if (e.twapPeriod && poolsIn(e).length > 0) return e.twapPeriod;
+  return e.sources.map(periodIn).find(Boolean) ?? null;
+}
+
 const guardText = (e: ScopeEntry) => flatten(e, 0, [])[0]!.guard;
 
 let feedsCache: { at: number; feeds: Map<string, ScopeFeed> } | null = null;
@@ -96,7 +126,7 @@ export async function traceOracle(rpc: MainnetRpc, r: KaminoReserve): Promise<Or
   };
   const feed = r.oracle.scopeFeed ? await scopeFeed(rpc, r.oracle.scopeFeed.toString()) : null;
   if (!feed) {
-    return { kind: OracleKind.NotPoolPriced, feed: null, nodes: [], twapNodes: [], pool: null, priceNow: null, maxScopeMove: 0, clamp: null, pushes: [], guards };
+    return { kind: OracleKind.NotPoolPriced, feed: null, nodes: [], twapNodes: [], entries: [], twapPeriod: null, twapExternal: false, pool: null, priceNow: null, maxScopeMove: 0, clamp: null, pushes: [], guards };
   }
   const chain = r.oracle.priceChain.map((i) => resolveEntry(feed, i));
   const twap = r.oracle.twapChain.map((i) => resolveEntry(feed, i));
@@ -118,6 +148,9 @@ export async function traceOracle(rpc: MainnetRpc, r: KaminoReserve): Promise<Or
     feed: address(r.oracle.scopeFeed!.toString()).toString(),
     nodes: chain.flatMap((e) => flatten(e, 0, [])),
     twapNodes: twap.flatMap((e) => flatten(e, 0, [])),
+    entries: chain.map(storeEntry),
+    twapPeriod: twap.map(periodIn).find(Boolean) ?? null,
+    twapExternal: twap.length > 0 && !twap.some(periodIn),
     pool: first && { dex: first.dex, direction: first.direction, address: first.address.toString() },
     priceNow,
     maxScopeMove: move,

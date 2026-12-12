@@ -1,18 +1,8 @@
-// The reports Brinell publishes that are not a live reserve read as it stands: What-if scenarios.
-// Until the engine computes them, each carries fixed output, published with engine version 0 and labeled
-// "Fixed figures, not yet computed" wherever it is shown.
+// The reports Brinell publishes that are not a live reserve read as it stands: What-if scenarios. The keeper computes
+// each from mainnet and Coingecko. The fixed figures are only a placeholder for a fresh devnet, published with engine
+// version 0 and labeled "Fixed figures, not yet computed" wherever they are shown, until the keeper's first publish.
 import { OracleKind, Status, U64_MAX, type ReportFigures } from "@brinell/engine";
 import { whatIfReserve } from "./devnet.ts";
-
-export interface LadderRow {
-  pushPct: number;
-  priceRead: number;
-  holdS: number;
-  spotCostUsd: number;
-  holdCostUsd: number;
-  gainUsd: number;
-  worst?: boolean;
-}
 
 export interface WhatIfScenario {
   name: string;
@@ -26,7 +16,7 @@ export interface WhatIfScenario {
   depositLimit: bigint;
   pool: { dex: "orca"; address: string; label: string };
   twap: "1h";
-  fixed: { figures: (slot: bigint) => ReportFigures; ladder: LadderRow[] };
+  fixed: { figures: (slot: bigint) => ReportFigures };
 }
 
 /** PST in Kamino's Sentora Huma PST market: Scope clamps its Orca pool to a Pyth reading (cap = floor). */
@@ -78,11 +68,6 @@ export const WHAT_IFS: WhatIfScenario[] = [
         slot,
         engineVersion: 0,
       }),
-      ladder: [
-        { pushPct: 10, priceRead: 1.2686, holdS: 3840, spotCostUsd: 11_000, holdCostUsd: 38_000, gainUsd: 40_000 },
-        { pushPct: 25, priceRead: 1.4416, holdS: 5460, spotCostUsd: 27_000, holdCostUsd: 69_000, gainUsd: 310_000, worst: true },
-        { pushPct: 50, priceRead: 1.73, holdS: 7800, spotCostUsd: 58_000, holdCostUsd: 172_000, gainUsd: 420_000 },
-      ],
     },
   },
 ];

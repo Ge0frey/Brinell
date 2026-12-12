@@ -22,10 +22,21 @@ export function usdWhole(v: number): string {
   return `${sign}$${Math.round(a).toLocaleString("en-US")}`;
 }
 
+/** Axis and chart labels: "$1.33M", "$90K", "$1,526". `signed` keeps a minus sign for negative values. */
+export function usdCompact(v: number, signed = false): string {
+  const sign = signed && v < 0 ? MINUS : "";
+  const a = Math.abs(v);
+  if (a >= 1e6) return `${sign}$${+(a / 1e6).toFixed(2)}M`;
+  if (a >= 1e4) return `${sign}$${Math.round(a / 1e3)}K`;
+  return `${sign}$${Math.round(a).toLocaleString("en-US")}`;
+}
+
 /** Cost ÷ gain from basis points: "4.29×"; u64::MAX (no feasible move) reads "∞". */
 export function ratio(bps: string | bigint): string {
   if (isUnbounded(bps)) return "∞";
   const v = Number(BigInt(bps)) / 10_000;
+  // Below 0.01× two decimals would read 0.00×: keep two significant figures instead.
+  if (v > 0 && v < 0.01) return `${v.toPrecision(2)}×`;
   return `${v >= 10 ? v.toFixed(1) : v.toFixed(2)}×`;
 }
 
@@ -59,6 +70,8 @@ export function duration(seconds: number): string {
 
 export const price = (p: number) => `$${p >= 1 ? p.toFixed(4) : p.toPrecision(4)}`;
 export const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;
+/** A time of day in UTC: "14:01 UTC". */
+export const utc = (t: number) => new Date(t * 1000).toISOString().slice(11, 16) + " UTC";
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 export const explorerTx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
 export const explorerAddress = (a: string, cluster: "devnet" | "mainnet" = "devnet") =>

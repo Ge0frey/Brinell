@@ -72,7 +72,8 @@ function draw(canvas: HTMLCanvasElement, push: number, pool: PoolProfile, opts: 
   const cx = cw / 2;
   const cy = ch / 2;
   const field = Math.min(cw, ch) * 0.5;
-  const r = field * ((opts.base ?? 0.16) + (opts.k ?? 0.011) * push);
+  // The dent grows with the push; past about +75% it would outgrow the specimen, so it stops at 0.9 of the field.
+  const r = field * Math.min(0.9, (opts.base ?? 0.16) + (opts.k ?? 0.011) * push);
   const rim = cell * 3.2;
   const thin = opts.thin || 1;
   for (let y = cell / 2; y < ch; y += cell) {

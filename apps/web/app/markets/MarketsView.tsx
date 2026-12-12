@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Status } from "@brinell/engine";
 import type { Collateral, MarketsData } from "@/lib/data";
-import { age, isUnbounded, tokens, usd } from "@/lib/format";
+import { age, isUnbounded, tokens, usd, utc } from "@/lib/format";
 import { FIXED_NOTE, marketShort, ORACLE_LABEL } from "@/lib/labels";
 import { Impression, specimenPush } from "../components/Impression";
 import { Reading, StatusWord } from "../components/Marks";
@@ -12,7 +12,6 @@ import { Reading, StatusWord } from "../components/Marks";
 const href = (c: Collateral) => `/reserves/${c.report.reserve}?scenario=${c.scenario}`;
 const isPriced = (c: Collateral) => c.report.status !== Status.NotPoolPriced;
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const utc = (t: number) => new Date(t * 1000).toISOString().slice(11, 16) + " UTC";
 
 function byMargin(a: Collateral, b: Collateral) {
   // Not pool-priced and withheld figures go last; then the thinnest ratio first.
@@ -217,6 +216,7 @@ export function MarketsView({ data }: { data: MarketsData }) {
             ? `Last report published at ${utc(data.lastPublishedAt)}, ${age(now - data.lastPublishedAt)} · ${data.rows.length} report${data.rows.length === 1 ? "" : "s"} on devnet`
             : "No report published yet"}
         </p>
+        <p className="attr">Pools and trades behind these figures: <a href="https://www.coingecko.com/en/api">Powered by Coingecko</a></p>
       </div>
     </>
   );

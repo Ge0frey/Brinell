@@ -175,6 +175,8 @@ pre.code-block { padding: var(--space-4) var(--space-5); background: var(--color
 .lic .refused { fill: var(--color-band); }
 .lic .dot { fill: var(--color-reading); }
 .lic .lbl-strong { fill: var(--color-text); font-size: 13px; }
+.lic-narrow { display: none; }
+@media (max-width: 599px) { .chart-fig .lic-wide { display: none; } .chart-fig .lic-narrow { display: block; } }
 .lic .gap { stroke: var(--color-text-muted); stroke-width: 1; }
 .lic .price { fill: none; stroke: var(--color-text); stroke-width: 1.5; }
 .lic .event { stroke: var(--color-danger); stroke-width: 1; stroke-dasharray: 3 3; }
@@ -419,6 +421,9 @@ pre.code-block { padding: var(--space-4) var(--space-5); background: var(--color
 .ladder tr.worst td { background: var(--color-band); }
 .ladder tr.worst td.push { color: var(--color-reading); }
 .ladder .tag { display: block; margin-top: 3px; color: var(--color-text-muted); }
+.ladder-note { margin-top: var(--space-3); font: 400 var(--text-sm)/1.5 var(--font-text); color: var(--color-text-muted); max-width: 72ch; }
+.pools small.muted { color: var(--color-text-muted); font: 400 var(--text-2xs)/1.3 var(--font-text); }
+.pools .mono-s { font: 400 var(--reading-xs)/1.4 var(--font-reading); }
 .ladder td.refused { text-align: left; white-space: normal; color: var(--color-text-muted); font: 400 var(--text-sm)/1.45 var(--font-text); }
 .rep-body { margin-top: var(--space-8); display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: var(--space-8); }
 .rep-sec + .rep-sec { margin-top: var(--space-8); }
@@ -468,6 +473,17 @@ pre.code-block { padding: var(--space-4) var(--space-5); background: var(--color
   .ladder tr.worst td { background: none; }
 }
 @media (min-width: 600px) and (max-width: 899px) { .ladder tr { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 599px) {
+  .pools thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .pools, .pools tbody, .inputs, .inputs tbody { display: block; width: 100%; }
+  .pools caption { display: block; }
+  .pools tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-top: 1px solid var(--color-border); }
+  .pools td { display: block; padding: 0; border: 0; text-align: left; }
+  .pools td:first-child { grid-column: 1 / -1; }
+  .pools td[data-l]::before { content: attr(data-l); display: block; margin-bottom: 2px; font: 400 var(--text-2xs)/1.3 var(--font-text); color: var(--color-text-muted); }
+  .inputs tr { display: block; padding: var(--space-2) 0; border-top: 1px solid var(--color-border); }
+  .inputs td, .inputs td.v { display: block; padding: 0; border: 0; text-align: left; overflow-wrap: anywhere; }
+}
 
 /* ===================================================================
    SC5 Vault check: two vaults, two readings, the gate's answer

@@ -29,6 +29,10 @@ export interface KaminoReserve {
   collateralOnlyInGroup: boolean;
   availableAmount: bigint;
   borrowedAmount: bigint; // floor of the scaled borrowed amount
+  /** Protocol and referrer fees held in the reserve: not part of its supply. */
+  feesAmount: bigint;
+  /** Borrowed outside any elevation group, against borrowLimitOutsideElevationGroup. */
+  borrowedOutsideGroups: bigint;
   collateralMintSupply: bigint;
   marketPriceUsd: number; // the price klend last stored, as a float
   elevationGroups: number[];
@@ -81,6 +85,12 @@ export function decodeReserve(addr: Address, data: Uint8Array): KaminoReserve {
     collateralOnlyInGroup: r.config.disableUsageAsCollOutsideEmode !== 0,
     availableAmount: BigInt(r.liquidity.totalAvailableAmount.toString()),
     borrowedAmount: borrowedSf / SF,
+    feesAmount:
+      (BigInt(r.liquidity.accumulatedProtocolFeesSf.toString()) +
+        BigInt(r.liquidity.accumulatedReferrerFeesSf.toString()) +
+        BigInt(r.liquidity.pendingReferrerFeesSf.toString())) /
+      SF,
+    borrowedOutsideGroups: BigInt(r.borrowedAmountOutsideElevationGroup.toString()),
     collateralMintSupply: BigInt(r.collateral.mintTotalSupply.toString()),
     marketPriceUsd: sfToNumber(BigInt(r.liquidity.marketPriceSf.toString())),
     elevationGroups: r.config.elevationGroups.filter((g) => g !== 0),
@@ -177,5 +187,18 @@ export async function fetchMarketReserves(rpc: MainnetRpc, market: Address | str
   return accounts.map((a) => decodeReserve(a.pubkey, Buffer.from(a.account.data[0], "base64")));
 }
 
-/** Tokens deposited in a reserve, in base units: what is available plus what is borrowed. */
-export const totalDeposits = (r: KaminoReserve) => r.availableAmount + r.borrowedAmount;
+/** klend's total supply, base units: available plus borrowed, less the fees it holds. The deposit limit and the utilization block measure against it. */
+export const totalDeposits = (r: KaminoReserve) => r.availableAmount + r.borrowedAmount - r.feesAmount;
+
+const min = (...v: bigint[]) => v.reduce((a, b) => (b < a ? b : a));
+const left = (limit: bigint, used: bigint) => (limit > used ? limit - used : 0n);
+
+/**
+ * What a new borrower can take from a reserve under its limits, base units: the borrow limit, the utilization block
+ * (borrowed ÷ supply may not pass it), and, outside elevation groups, the limit there.
+ */
+export function borrowRoom(r: KaminoReserve): { limitLeft: bigint; outsideGroupsLeft: bigint } {
+  let limitLeft = left(r.borrowLimit, r.borrowedAmount);
+  if (r.utilizationLimitPct > 0) limitLeft = min(limitLeft, left((totalDeposits(r) * BigInt(r.utilizationLimitPct)) / 100n, r.borrowedAmount));
+  return { limitLeft, outsideGroupsLeft: left(r.borrowLimitOutsideElevationGroup, r.borrowedOutsideGroups) };
+}

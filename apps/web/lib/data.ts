@@ -9,16 +9,17 @@ import {
   fetchReserves,
   fetchVault,
   lastPublishSignature,
+  loadInputs,
   mainnetRpc,
   totalDeposits,
   traceOracle,
   whatIfFor,
   type KaminoReserve,
-  type LadderRow,
   type OnchainReport,
   type OraclePath,
+  type StoredInputs,
 } from "@brinell/collect";
-import { Scenario, Status } from "@brinell/engine";
+import { Scenario, Status, computeReport, type Computed } from "@brinell/engine";
 
 /** A report older than this reads Stale; the sample vaults refuse it with STALE. */
 export const STALE_AFTER_S = 6 * 3600;
@@ -148,9 +149,43 @@ export async function loadMarkets(): Promise<MarketsData> {
 export interface ReportData extends Collateral {
   path: OraclePath | null;
   pathError: string | null;
-  ladder: LadderRow[] | null;
   lastPublish: string | null;
-  heuristicUpper: number | null;
+  /** The inputs behind the onchain hash, from the input store; null when they expired or the store is down. */
+  stored: StoredInputs | null;
+  /** Why there are no stored inputs, in a sentence; null when there are. */
+  inputsNote: string | null;
+  /** The engine re-run on the stored inputs: the ladder, the grid and the worst move. */
+  computed: Computed | null;
+  /** Whether the re-run gives the onchain figures. */
+  match: boolean | null;
+}
+
+/** Re-running the engine on the same inputs gives the same answer, so keep it per hash. */
+const computedCache = new Map<string, Computed>();
+
+async function storedFor(r: OnchainReport): Promise<Pick<ReportData, "stored" | "inputsNote" | "computed" | "match">> {
+  if (/^0+$/.test(r.inputsHash) || r.engineVersion === 0) return { stored: null, inputsNote: null, computed: null, match: null };
+  let stored: StoredInputs | null;
+  try {
+    stored = await withTimeout(loadInputs(r.inputsHash), 8_000, "input store");
+  } catch (e) {
+    console.error("input store read failed:", (e as Error).message);
+    return { stored: null, inputsNote: "The input store couldn't be read, so the ladder and inputs behind these figures can't be shown.", computed: null, match: null };
+  }
+  if (!stored) return { stored: null, inputsNote: "The inputs behind these figures have expired: Brinell keeps them 24 hours.", computed: null, match: null };
+  let computed = computedCache.get(r.inputsHash);
+  if (!computed) {
+    computed = computeReport(stored.inputs, r.slot);
+    computedCache.set(r.inputsHash, computed);
+    if (computedCache.size > 50) computedCache.delete(computedCache.keys().next().value!);
+  }
+  const f = computed.figures;
+  const withheld = r.status === Status.UnderReview;
+  const match =
+    withheld ||
+    (f.status === r.status && f.worstMoveBps === r.worstMoveBps && f.costUsdMicro === r.costUsdMicro && f.gainUsdMicro === r.gainUsdMicro &&
+      f.marginUsdMicro === r.marginUsdMicro && f.ratioBps === r.ratioBps && f.safeCap === r.safeCap);
+  return { stored, inputsNote: null, computed, match };
 }
 
 export async function loadReport(reserve: string, scenario: ScenarioName): Promise<ReportData | null> {
@@ -179,20 +214,11 @@ export async function loadReport(reserve: string, scenario: ScenarioName): Promi
       pathError = "The oracle path couldn't be traced from mainnet right now.";
     }
   }
-  let lastPublish: string | null = null;
-  try {
-    lastPublish = await withTimeout(lastPublishSignature(connection, new PublicKey(r.address)), 10_000, "last publish");
-  } catch {
-    lastPublish = null;
-  }
-  return {
-    ...c,
-    path,
-    pathError,
-    ladder: w && c.fixed ? w.fixed.ladder : null,
-    lastPublish,
-    heuristicUpper: base?.oracle.heuristic.upper || null,
-  };
+  const [lastPublish, inputs] = await Promise.all([
+    withTimeout(lastPublishSignature(connection, new PublicKey(r.address)), 10_000, "last publish").catch(() => null),
+    storedFor(r),
+  ]);
+  return { ...c, path, pathError, lastPublish, ...inputs };
 }
 
 export interface VaultView {

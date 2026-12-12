@@ -8,6 +8,7 @@ export const ORACLE_LABEL: Record<number, string> = {
   [OracleKind.ScopeMeteoraDlmm]: "Meteora DLMM",
   [OracleKind.ScopePoolClamped]: "clamped pool",
   [OracleKind.SwitchboardStableSwap]: "Saber StableSwap",
+  [OracleKind.ScopeConstantProduct]: "constant-product pool",
 };
 
 export const FIXED_NOTE = "Fixed figures, not yet computed";
