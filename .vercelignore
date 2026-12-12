@@ -1,0 +1,11 @@
+# Never upload secrets or local build output to Vercel
+.env
+.env.*
+!.env.example
+*-keypair.json
+keys/
+target/
+test-ledger/
+.anchor/
+node_modules/
+.next/

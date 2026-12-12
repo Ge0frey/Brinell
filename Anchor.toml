@@ -1,0 +1,23 @@
+[toolchain]
+anchor_version = "1.2.2"
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.localnet]
+brinell = "BS8rjoTn8Xh6b2Uq1hVGWojejaiLJDHs5CiA28mgL56N"
+brinell_vault = "EhfXYj7j9QmfM4baxYrjRHVHFADUVTmoosvDPHetppRi"
+
+[programs.devnet]
+brinell = "BS8rjoTn8Xh6b2Uq1hVGWojejaiLJDHs5CiA28mgL56N"
+brinell_vault = "EhfXYj7j9QmfM4baxYrjRHVHFADUVTmoosvDPHetppRi"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/brinell-admin.json"
+
+[scripts]
+test = "cargo test"
+
+[hooks]

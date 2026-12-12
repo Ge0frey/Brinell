@@ -1,0 +1,25 @@
+{
+  "name": "brinell",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @brinell/web dev",
+    "build": "pnpm --filter @brinell/web build",
+    "typecheck": "tsc -p packages/engine && tsc -p packages/collect && tsc -p apps/keeper && tsc -p apps/cli && pnpm --filter @brinell/web typecheck",
+    "test": "vitest run",
+    "test:programs": "anchor build && anchor test",
+    "lint": "pnpm --filter @brinell/web lint",
+    "keeper": "pnpm --filter @brinell/keeper start",
+    "recompute": "pnpm --filter @brinell/cli recompute"
+  },
+  "packageManager": "pnpm@10.30.2",
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,9 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+# Dependencies whose install scripts may run: native binaries for the bundlers and image optimizer.
+onlyBuiltDependencies:
+  - esbuild
+  - sharp
+  - unrs-resolver

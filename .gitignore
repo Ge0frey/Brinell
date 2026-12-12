@@ -1,0 +1,27 @@
+# Secrets: env files and keypairs never leave this machine
+.env
+.env.*
+!.env.example
+*-keypair.json
+keys/
+
+# Dependencies
+node_modules/
+
+# Build output
+.next/
+out/
+dist/
+target/
+.anchor/
+test-ledger/
+*.tsbuildinfo
+next-env.d.ts
+
+# Vercel
+.vercel/
+
+# Local tooling
+.DS_Store
+*.log
+coverage/
