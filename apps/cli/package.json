@@ -1,0 +1,16 @@
+{
+  "name": "@brinell/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "recompute": "./src/recompute.ts"
+  },
+  "scripts": {
+    "recompute": "tsx --env-file-if-exists=../../.env src/recompute.ts"
+  },
+  "dependencies": {
+    "@brinell/collect": "workspace:*",
+    "@brinell/engine": "workspace:*"
+  }
+}
