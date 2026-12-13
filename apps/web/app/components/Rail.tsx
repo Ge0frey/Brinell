@@ -7,6 +7,9 @@ const SCREENS = [
   { href: "/report", label: "Report", match: "/reserves" },
   { href: "/vault", label: "Vault check", match: "/vault" },
   { href: "/replay", label: "Replay", match: "/replay" },
+  { href: "/what-if", label: "What-if", match: "/what-if" },
+  { href: "/method", label: "Method", match: "/method" },
+  { href: "/recompute", label: "Recompute CLI", match: "/recompute" },
 ];
 
 export function Rail() {

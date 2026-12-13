@@ -115,6 +115,7 @@ export function MarketsView({ data }: { data: MarketsData }) {
   const [sort, setSort] = useState<"ratio" | "token">("ratio");
   const [mint, setMint] = useState("");
   const [mintMsg, setMintMsg] = useState("");
+  const [untracked, setUntracked] = useState<string | null>(null);
 
   const shown = useMemo(() => {
     const rows = data.rows.filter((c) => !poolOnly || isPriced(c));
@@ -125,14 +126,17 @@ export function MarketsView({ data }: { data: MarketsData }) {
     const m = mint.trim();
     if (!BASE58.test(m)) {
       setMintMsg("That isn't a token mint address.");
+      setUntracked(null);
       return;
     }
     const tracked = data.rows.filter((c) => c.report.collateralMint === m).sort((a) => (a.scenario === "live" ? -1 : 1))[0];
     if (tracked) {
       setMintMsg("");
+      setUntracked(null);
       router.push(href(tracked));
     } else {
       setMintMsg("Brinell doesn't track this mint yet.");
+      setUntracked(m);
     }
   }
 
@@ -178,7 +182,10 @@ export function MarketsView({ data }: { data: MarketsData }) {
             <input className="mono-in" type="text" placeholder="Token mint address" autoComplete="off" spellCheck={false} value={mint} onChange={(e) => setMint(e.target.value)} />
           </label>
           <button className="btn btn-outline" type="submit">Open</button>
-          <p className="mint-msg" aria-live="polite">{mintMsg}</p>
+          <p className="mint-msg" aria-live="polite">
+            {mintMsg}
+            {untracked && <> <Link className="go" href={`/what-if?mint=${untracked}`}>Check it as a what-if →</Link></>}
+          </p>
         </div>
       </form>
 
@@ -195,7 +202,7 @@ export function MarketsView({ data }: { data: MarketsData }) {
         <div className="empty-box">
           <h2>No reports yet</h2>
           <p>The keeper hasn&apos;t published a report to devnet. The replay works without one.</p>
-          <p className="acts"><Link className="go" href="/replay">Open the Solend replay →</Link></p>
+          <p className="acts"><Link className="go" href="/replay">Open the Solend replay →</Link> <Link className="go" href="/what-if">Check a listing as a what-if →</Link></p>
         </div>
       )}
       {data.rows.length > 0 && shown.length === 0 && (
@@ -222,7 +229,7 @@ export function MarketsView({ data }: { data: MarketsData }) {
             ? `Keeper last ran at ${utc(data.keeperRun.finishedAt)}, ${age(now - data.keeperRun.finishedAt)}: ${data.keeperRun.published} published, ${data.keeperRun.unchanged} unchanged${data.keeperRun.skipped ? `, ${data.keeperRun.skipped} skipped` : ""}`
             : "The keeper's last run is unavailable"}
         </p>
-        <p className="later"><Link href="/replay">Solend replay</Link></p>
+        <p className="later"><Link href="/what-if">What-if check</Link><Link href="/replay">Solend replay</Link><Link href="/method">Method and integration</Link></p>
         <p className="attr">Pools and trades behind these figures: <a href="https://www.coingecko.com/en/api">Powered by Coingecko</a></p>
       </div>
     </>

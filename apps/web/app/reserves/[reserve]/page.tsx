@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { whatIfFor, type OraclePath, type StoredInputs } from "@brinell/collect";
 import { Status, type Computed, type Move } from "@brinell/engine";
-import { DEX_LABEL, loadReport, type ReportData, type ScenarioName } from "@/lib/data";
+import { DEX_LABEL, loadReport, reserveMint, type ReportData, type ScenarioName } from "@/lib/data";
 import {
-  age, duration, explorerAddress, explorerTx, isUnbounded, pct, price, ratio, short, slot, tokens, usd, usdCompact, usdWhole, utc,
+  age, duration, explorerAddress, explorerTx, isUnbounded, pct, price, ratio, short, slot, tokens, usd, usdCompact, usdWhole, utc, utcDay,
 } from "@/lib/format";
 import { FIXED_NOTE } from "@/lib/labels";
 import { LoadChart } from "../../components/Chart";
@@ -12,6 +12,7 @@ import { CopyButton } from "../../components/CopyButton";
 import { Impression } from "../../components/Impression";
 import { CapScale, Reading, StatusWord } from "../../components/Marks";
 import { RetryButton } from "../../components/RetryButton";
+import { Recompute } from "./Recompute";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Reserve report · Brinell" };
@@ -37,6 +38,7 @@ function Head({ d, status }: { d: ReportData; status?: boolean }) {
       </dl>
       <div className="rep-actions">
         <Link className="btn btn-primary" href={`/vault#${d.scenario}`}>Try it in a vault</Link>
+        <Link className="btn btn-outline" href="/method">Integration</Link>
       </div>
     </div>
   );
@@ -73,11 +75,22 @@ function Verdict({ d, path }: { d: ReportData; path: OraclePath | null }) {
         <Reading status={r.status} stale={d.stale} ratioBps={r.ratioBps} />
         {unbounded ? (
           <>
-            <p className="reading-cap">
-              <b>{statusWord}.</b> No push on {d.token}&apos;s pool moves the price this reserve reads.
-              {path?.clamp && ` Scope entry #${path.clamp.entry} caps and floors it at #${path.clamp.to}, ${path.clamp.toName}.`}
-            </p>
-            <p className="formula-line">∞ = no push changes the price read, so it pays nothing</p>
+            {d.computed?.moves.some((m) => !m.refused) ? (
+              <>
+                <p className="reading-cap">
+                  <b>{statusWord}.</b> No push the reserve accepts gains anything: each lets a deposit borrow less than it is worth.
+                </p>
+                <p className="formula-line">∞ = no push gains anything</p>
+              </>
+            ) : (
+              <>
+                <p className="reading-cap">
+                  <b>{statusWord}.</b> No push on {d.token}&apos;s pool moves the price this reserve reads.
+                  {path?.clamp && ` Scope entry #${path.clamp.entry} caps and floors it at #${path.clamp.to}, ${path.clamp.toName}.`}
+                </p>
+                <p className="formula-line">∞ = no push changes the price read, so it pays nothing</p>
+              </>
+            )}
           </>
         ) : (
           <>
@@ -332,6 +345,11 @@ function Inputs({ d }: { d: ReportData }) {
       ) : (
         <p className="state-note"><span>{d.inputsNote ?? (d.fixed ? `${FIXED_NOTE}: there are no inputs behind them.` : "No inputs are stored for this report.")}</span></p>
       )}
+      <Recompute
+        reserve={r.reserve}
+        scenario={d.scenario}
+        ready={d.stored ? { kind: "ready", keptUntil: utcDay(d.stored.storedAt + 86_400) } : d.inputsState === "expired" ? { kind: "expired" } : d.inputsState === "store" ? { kind: "store" } : { kind: "fixed" }}
+      />
       {s && s.meta.depthNotes.length > 0 && <p className="ladder-note">{s.meta.depthNotes.join(". ")}.</p>}
       {s && s.meta.coingeckoFromFallback && <p className="ladder-note">Coingecko didn&apos;t answer when these inputs were built; its values are the last it gave, with their fetch time.</p>}
     </section>
@@ -456,13 +474,17 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
     );
   }
   if (!d) {
+    const mint = await reserveMint(reserve);
     return (
       <div className="frame">
         <div className="frame-head"><h1>Reserve report</h1></div>
         <div className="empty-box">
           <h2>Brinell doesn&apos;t track this reserve yet</h2>
           <p>Reserve <span className="mono">{short(reserve)}</span> has no published {scenario === "whatif" ? "what-if" : "live"} report.</p>
-          <p className="acts"><Link className="go" href="/markets">See the tracked collateral →</Link></p>
+          <p className="acts">
+            <Link className="go" href={mint ? `/what-if?mint=${mint}` : "/what-if"}>Check it as a what-if →</Link>{" "}
+            <Link className="go" href="/markets">See the tracked collateral →</Link>
+          </p>
         </div>
       </div>
     );
