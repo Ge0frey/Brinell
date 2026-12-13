@@ -47,13 +47,15 @@ function memoryLeft(key: string, limit: number, now: number): number {
   return Math.max(0, limit - recent.length);
 }
 
-async function left(key: string, limit: number, now: number): Promise<number> {
+/** Uses left in the rolling hour for a key, in Upstash (or memory when it's off). */
+export async function left(key: string, limit: number, now: number): Promise<number> {
   const r = redis();
   if (!r) return memoryLeft(key, limit, now);
   return Math.max(0, limit - (await windowCount(r, key)));
 }
 
-async function take(key: string, limit: number, now: number): Promise<boolean> {
+/** Counts one use against a key's hour; false when none is left. */
+export async function take(key: string, limit: number, now: number): Promise<boolean> {
   const r = redis();
   if (r) return (await windowTake(r, key, limit, HOUR_MS / 1000)).ok;
   if (memoryLeft(key, limit, now) === 0) return false;

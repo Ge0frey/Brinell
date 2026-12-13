@@ -71,7 +71,7 @@ export interface Collateral {
   fixed: boolean;
 }
 
-const withTimeout = <T,>(p: Promise<T>, ms: number, what: string) =>
+export const withTimeout = <T,>(p: Promise<T>, ms: number, what: string) =>
   Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${what} timed out after ${ms} ms`)), ms))]);
 
 /**
@@ -79,7 +79,7 @@ const withTimeout = <T,>(p: Promise<T>, ms: number, what: string) =>
  * never listed; a local server shows them with BRINELL_SHOW_TEST_REPORTS=1. The replay is history with its own
  * screen, so it isn't listed among the markets either.
  */
-const listed = (r: OnchainReport) =>
+export const listed = (r: OnchainReport) =>
   r.scenario !== Scenario.Replay && (r.market !== TEST_MARKET.toBase58() || process.env.BRINELL_SHOW_TEST_REPORTS === "1");
 export const isTestMarket = (market: string) => market === TEST_MARKET.toBase58();
 
@@ -170,6 +170,8 @@ export interface ReportData extends Collateral {
   stored: StoredInputs | null;
   /** Why there are no stored inputs, in a sentence; null when there are. */
   inputsNote: string | null;
+  /** Where the inputs stand: stored, expired after 24 hours, the store unreadable, or none (fixed figures). */
+  inputsState: "stored" | "expired" | "store" | "none";
   /** The engine re-run on the stored inputs: the ladder, the grid and the worst move. */
   computed: Computed | null;
   /** Whether the re-run gives the onchain figures. */
@@ -179,16 +181,16 @@ export interface ReportData extends Collateral {
 /** Re-running the engine on the same inputs gives the same answer, so keep it per hash. */
 const computedCache = new Map<string, Computed>();
 
-async function storedFor(r: OnchainReport): Promise<Pick<ReportData, "stored" | "inputsNote" | "computed" | "match">> {
-  if (/^0+$/.test(r.inputsHash) || r.engineVersion === 0) return { stored: null, inputsNote: null, computed: null, match: null };
+async function storedFor(r: OnchainReport): Promise<Pick<ReportData, "stored" | "inputsNote" | "inputsState" | "computed" | "match">> {
+  if (/^0+$/.test(r.inputsHash) || r.engineVersion === 0) return { stored: null, inputsNote: null, inputsState: "none", computed: null, match: null };
   let stored: StoredInputs | null;
   try {
     stored = await withTimeout(loadInputs(r.inputsHash), 8_000, "input store");
   } catch (e) {
     console.error("input store read failed:", (e as Error).message);
-    return { stored: null, inputsNote: "The input store couldn't be read, so the ladder and inputs behind these figures can't be shown.", computed: null, match: null };
+    return { stored: null, inputsNote: "The input store couldn't be read, so the ladder and inputs behind these figures can't be shown.", inputsState: "store", computed: null, match: null };
   }
-  if (!stored) return { stored: null, inputsNote: "The inputs behind these figures have expired: Brinell keeps them 24 hours.", computed: null, match: null };
+  if (!stored) return { stored: null, inputsNote: "The inputs behind these figures have expired: Brinell keeps them 24 hours.", inputsState: "expired", computed: null, match: null };
   let computed = computedCache.get(r.inputsHash);
   if (!computed) {
     computed = computeReport(stored.inputs, r.slot);
@@ -201,7 +203,7 @@ async function storedFor(r: OnchainReport): Promise<Pick<ReportData, "stored" | 
     withheld ||
     (f.status === r.status && f.worstMoveBps === r.worstMoveBps && f.costUsdMicro === r.costUsdMicro && f.gainUsdMicro === r.gainUsdMicro &&
       f.marginUsdMicro === r.marginUsdMicro && f.ratioBps === r.ratioBps && f.safeCap === r.safeCap);
-  return { stored, inputsNote: null, computed, match };
+  return { stored, inputsNote: null, inputsState: "stored", computed, match };
 }
 
 export async function loadReport(reserve: string, scenario: ScenarioName): Promise<ReportData | null> {
@@ -273,3 +275,14 @@ export async function loadVaults(): Promise<VaultView[]> {
 
 export const isPoolPriced = (c: Collateral) => c.report.status !== Status.NotPoolPriced;
 export { DEX_LABEL };
+
+/** An untracked reserve's mint, read from Kamino, so SC2 can offer the what-if prefilled; null when it can't be read. */
+export async function reserveMint(reserve: string): Promise<string | null> {
+  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(reserve)) return null;
+  try {
+    const [r] = await withTimeout(fetchReserves(mainnetRpc(), [reserve]), 5_000, "reserve read");
+    return r ? r.mint.toString() : null;
+  } catch {
+    return null;
+  }
+}

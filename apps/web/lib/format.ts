@@ -72,6 +72,8 @@ export const price = (p: number) => `$${p >= 1 ? p.toFixed(4) : p.toPrecision(4)
 export const pct = (bps: number) => `${(bps / 100).toFixed(2)}%`;
 /** A time of day in UTC: "14:01 UTC". */
 export const utc = (t: number) => new Date(t * 1000).toISOString().slice(11, 16) + " UTC";
+/** "13 Dec, 14:02 UTC" */
+export const utcDay = (t: number) => `${new Date(t * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })}, ${utc(t)}`;
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 export const explorerTx = (sig: string, cluster: "devnet" | "mainnet" = "devnet") =>
   `https://explorer.solana.com/tx/${sig}${cluster === "devnet" ? "?cluster=devnet" : ""}`;

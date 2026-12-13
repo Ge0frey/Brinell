@@ -7,11 +7,11 @@ import {
   devnetConnection,
   fetchReport,
   replayInputs,
+  replayReportAddress as sharedReplayReportAddress,
   replayStart,
-  reportPda,
   type CgCandle,
 } from "@brinell/collect";
-import { Scenario, Status, computeReport, hashHex, inputsHash, type Computed } from "@brinell/engine";
+import { Status, computeReport, hashHex, inputsHash, type Computed } from "@brinell/engine";
 
 export const FIXTURE = SOLEND_USDH;
 /** Coingecko's id for USDH. */
@@ -29,8 +29,7 @@ export function replayVerdict(): Computed {
 
 export const replayInputsHash = () => hashHex(inputsHash(replayInputs()));
 
-export const replayReportAddress = () =>
-  reportPda(new PublicKey(FIXTURE.reserve.market), new PublicKey(FIXTURE.reserve.address), Scenario.Replay).toBase58();
+export const replayReportAddress = () => sharedReplayReportAddress(FIXTURE);
 
 export interface ReplayOnchain {
   address: string;
