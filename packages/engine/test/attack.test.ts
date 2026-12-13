@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   Model,
   OracleKind,
-  Q64,
   Status,
   U64_MAX,
   computeReport,
@@ -14,50 +13,9 @@ import {
   emaAlpha,
   samplesToReach,
   type ReportInputs,
-  type StoredScopeEntry,
 } from "../src/index.ts";
 
-const entry = (over: Partial<StoredScopeEntry>): StoredScopeEntry => ({
-  index: 1, name: "TOKEN/USDC", type: "OrcaWhirlpoolAtoB", price: 1, pool: "POOL", twapPeriod: null, sources: [],
-  maxDivergenceBps: null, cap: null, floor: null, refPrice: null, ...over,
-});
-
-/** A token priced 1 USD from one concentrated position (liquidity L over ticks ±30000), lent against USDC. */
-function inputs(over: {
-  ltvPct?: number; liquidity?: bigint; feeRate?: number; heuristicUpper?: number | null; twap?: ReportInputs["tokenInfo"]["twap"];
-  divergenceBps?: number; borrowUsd?: number; depositLimit?: string; totalDeposits?: string; chain?: StoredScopeEntry[];
-  otherPools?: ReportInputs["otherPools"]; sellUsdPerSecond?: number; groups?: ReportInputs["reserve"]["groups"]; outside?: boolean;
-} = {}): ReportInputs {
-  const borrow = BigInt(Math.round((over.borrowUsd ?? 1_000_000) * 1e6)).toString();
-  return {
-    version: 1,
-    scenario: "WhatIf",
-    market: "MARKET",
-    reserve: {
-      address: "RESERVE", mint: "MINT", symbol: "TOKEN", decimals: 6, ltvPct: over.ltvPct ?? 80,
-      depositLimit: over.depositLimit ?? "50000000000000", totalDeposits: over.totalDeposits ?? "1000000000000",
-      collateralOutsideGroups: over.outside ?? true, groups: over.groups ?? [], slot: 1,
-    },
-    tokenInfo: {
-      heuristicLower: null, heuristicUpper: over.heuristicUpper ?? null, twap: over.twap ?? "off",
-      maxTwapDivergenceBps: over.divergenceBps ?? 0, maxAgePriceS: 120, maxAgeTwapS: 240,
-    },
-    scope: { feed: "FEED", chain: over.chain ?? [entry({})], priceNow: 1 },
-    sourcePool: {
-      dex: "orca", address: "POOL", mintA: "MINT", mintB: "USDC", decimalsA: 6, decimalsB: 6, aToB: true,
-      feeRate: over.feeRate ?? 3000, paidUsd: 1, paidUsdSource: "fixed", slot: 1,
-      state: {
-        kind: "clmm", sqrtPriceX64: Q64.toString(), liquidity: (over.liquidity ?? 10n ** 12n).toString(), tickCurrent: 0,
-        ticks: [[-30000, (over.liquidity ?? 10n ** 12n).toString()], [30000, (-(over.liquidity ?? 10n ** 12n)).toString()]],
-        coveredFrom: -30000, coveredTo: 30000,
-      },
-    },
-    otherPools: over.otherPools ?? [],
-    flow: over.sellUsdPerSecond != null ? { sellUsdPerSecond: over.sellUsdPerSecond, window: "24h", trades: 10, anomalousExcluded: 0, coveredS: 86400 } : null,
-    borrowables: [{ reserve: "USDC_RESERVE", symbol: "USDC", decimals: 6, priceUsd: 1, available: borrow, borrowLimitLeft: borrow, outsideGroupsLeft: borrow, borrowFactorPct: 100 }],
-    coingeckoFetchedAt: null,
-  };
-}
+import { entry, inputs } from "./fixtures.ts";
 
 describe("spot cost (F2.1)", () => {
   it("a constant-product source pool's round trip equals the closed form to the cent", () => {
@@ -86,6 +44,17 @@ describe("spot cost (F2.1)", () => {
     const buy = cpmmExactIn(pool, net);
     const sold = (Number(buy.amountOut) * 2 * k) / 1e6; // tokens sold at the held price, 2 USD · k each
     expect(sold - Number(net) / 1e6).toBeCloseTo(cpmmArbitrageLoss(2_000_000, k), 0);
+  });
+});
+
+describe("no push gains anything", () => {
+  it("reads an unbounded ratio, not cost over a placeholder, when every allowed push borrows less than the deposit is worth", () => {
+    // LTV 65% and a heuristic bound at +20%: 0.65 × 1.2 < 1, so every push the reserve accepts loses the deposit's value.
+    const c = computeReport(inputs({ ltvPct: 65, heuristicUpper: 1.2 }), 1n);
+    expect(c.moves.some((m) => !m.refused)).toBe(true);
+    expect(c.figures.gainUsdMicro).toBe(0n);
+    expect(c.figures.ratioBps).toBe(U64_MAX);
+    expect(c.figures.status).toBe(Status.Safe);
   });
 });
 

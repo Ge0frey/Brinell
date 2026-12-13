@@ -1,8 +1,10 @@
 // The Solend USDH replay (F10): the 2 November 2022 loss rebuilt from onchain history. The fixture holds only values
 // read from the transactions and accounts it cites, with each signature beside its value; `replayInputs` turns it into
 // the same inputs a live reserve gets, so the engine prices the replay with the same maths. No network access.
-import type { ReportInputs } from "@brinell/engine";
+import { PublicKey } from "@solana/web3.js";
+import { Scenario, type ReportInputs } from "@brinell/engine";
 import fixture from "../../../fixtures/replay/solend-usdh.json" with { type: "json" };
+import { reportPda } from "./devnet.ts";
 
 /** The pool's two balances (base units) before or after a cited transaction. */
 export interface ReplayMoment {
@@ -162,3 +164,7 @@ export function replayInputs(f: ReplayFixture = SOLEND_USDH): ReportInputs {
     coingeckoFetchedAt: null,
   };
 }
+
+/** The replay report's account on devnet: Brinell's report PDA for the fixture's market and reserve, scenario Replay. */
+export const replayReportAddress = (f: ReplayFixture = SOLEND_USDH) =>
+  reportPda(new PublicKey(f.reserve.market), new PublicKey(f.reserve.address), Scenario.Replay).toBase58();

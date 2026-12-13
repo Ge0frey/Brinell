@@ -8,3 +8,4 @@ export * from "./depth.ts";
 export * from "./attack.ts";
 export * from "./canonical.ts";
 export * from "./report.ts";
+export * from "./verify.ts";

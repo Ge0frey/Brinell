@@ -330,15 +330,17 @@ export function computeReport(inputs: ReportInputs, slot: bigint): Computed {
   const safeD = model.smallestPayingDeposit(feasible);
   const scale = 10 ** inputs.reserve.decimals;
   const safeCap = safeD == null ? U64_MAX : clampU64(model.totalDeposits + BigInt(Math.floor(safeD * scale)));
+  const gainMicro = worst ? micro(Math.max(0, worst.gainUsd)) : 0n;
   const figures: ReportFigures = worst
     ? {
         status: worst.pays ? Status.Unsafe : Status.Safe,
         oracleKind: kind,
         worstMoveBps: Math.round(worst.x * 10_000),
         costUsdMicro: micro(worst.costUsd),
-        gainUsdMicro: micro(Math.max(0, worst.gainUsd)),
+        gainUsdMicro: gainMicro,
         marginUsdMicro: micro(-worst.profitUsd),
-        ratioBps: clampU64(micro(worst.costUsd) * 10_000n / (micro(Math.max(0, worst.gainUsd)) || 1n)),
+        // Cost over gain; when no push gains anything the ratio has nothing to divide by, as with no feasible push.
+        ratioBps: gainMicro === 0n ? U64_MAX : clampU64((micro(worst.costUsd) * 10_000n) / gainMicro),
         safeCap,
         currentCap,
         slot,
