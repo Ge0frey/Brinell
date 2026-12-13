@@ -14,3 +14,4 @@ export * from "./inputs.ts";
 export * from "./store.ts";
 export * from "./keeper-status.ts";
 export * from "./replay.ts";
+export * from "./kamino-map.ts";

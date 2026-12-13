@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 
 const SCREENS = [
   { href: "/markets", label: "Markets", match: "/markets" },
+  { href: "/map", label: "Kamino map", match: "/map" },
   { href: "/report", label: "Report", match: "/reserves" },
   { href: "/vault", label: "Vault check", match: "/vault" },
   { href: "/replay", label: "Replay", match: "/replay" },

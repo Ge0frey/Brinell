@@ -3,7 +3,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { explorerAddress, explorerTx, price, ratio, short, slot, tokens, usd, usdCompact, usdWhole } from "@/lib/format";
-import { FIXTURE as F, PATH_FROM, PATH_TO, replayOnchain, replayVerdict } from "@/lib/replay";
+import { FIXTURE as F, PATH_FROM, PATH_TO, replayBench, replayOnchain, replayTape, replayVerdict, type TapeStep } from "@/lib/replay";
+import { ReplayTape } from "./ReplayTape";
+import { AttackBench } from "@/app/components/AttackBench";
 import { Status } from "@brinell/engine";
 import { Impression } from "@/app/components/Impression";
 import { Reading } from "@/app/components/Marks";
@@ -24,6 +26,13 @@ export default async function ReplayPage() {
   const f = c.figures;
   const worst = c.worst!;
   const onchain = await replayOnchain();
+  const bench = replayBench();
+  let tape: TapeStep[] | null = null;
+  try {
+    tape = replayTape();
+  } catch (e) {
+    console.error("replay tape failed:", (e as Error).message);
+  }
   const start = F.pool.moments[0]!;
   const r = F.reserve;
   const attackerUsd = units(F.attackerCost.usdcRaw);
@@ -68,6 +77,20 @@ export default async function ReplayPage() {
           <dd className="src"><a href={THE_BLOCK.url}>{THE_BLOCK.title}</a></dd>
         </div>
       </dl>
+
+      {tape && (
+        <ReplayTape
+          steps={tape}
+          verdict={{
+            ratio: ratio(f.ratioBps),
+            unsafe: f.status === Status.Unsafe,
+            safeCap: tokens(f.safeCap, r.decimals),
+            cap: tokens(f.currentCap, r.decimals),
+            deposits: tokens(r.deposits.value, r.decimals),
+            slot: slot(start.slot),
+          }}
+        />
+      )}
 
       <section className="verdict" aria-label="Reading before the attack">
         <div>
@@ -122,6 +145,8 @@ export default async function ReplayPage() {
           </figcaption>
         </figure>
       </section>
+
+      {bench && <AttackBench data={bench} capLabel="the cap then" replay />}
 
       <div className="replay-grid">
         <section aria-labelledby="sc4-pool-h">

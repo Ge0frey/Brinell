@@ -4,5 +4,8 @@
   "private": true,
   "type": "module",
   "description": "Pure maths: pool depth, attack cost, profit and safe cap, canonical inputs and hash. No I/O.",
-  "exports": { ".": "./src/index.ts" }
+  "exports": {
+    ".": "./src/index.ts",
+    "./attack": "./src/attack.ts"
+  }
 }

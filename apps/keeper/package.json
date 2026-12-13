@@ -6,7 +6,8 @@
   "scripts": {
     "start": "tsx --env-file-if-exists=../../.env src/publish.ts",
     "setup-devnet": "tsx --env-file-if-exists=../../.env src/setup-devnet.ts",
-    "publish": "tsx --env-file-if-exists=../../.env src/publish.ts"
+    "publish": "tsx --env-file-if-exists=../../.env src/publish.ts",
+    "map": "tsx --env-file-if-exists=../../.env src/map.ts"
   },
   "dependencies": {
     "@brinell/collect": "workspace:*",

@@ -7,6 +7,8 @@ import {
   age, duration, explorerAddress, explorerTx, isUnbounded, pct, price, ratio, short, slot, tokens, usd, usdCompact, usdWhole, utc, utcDay,
 } from "@/lib/format";
 import { FIXED_NOTE } from "@/lib/labels";
+import { benchData } from "@/lib/bench";
+import { AttackBench } from "@/app/components/AttackBench";
 import { LoadChart } from "@/app/components/Chart";
 import { CopyButton } from "@/app/components/CopyButton";
 import { Impression } from "@/app/components/Impression";
@@ -491,6 +493,13 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
   }
   const r = d.report;
   const path = d.path;
+  // The bench re-runs the engine's gain search in the browser: only for figures the stored inputs reproduce.
+  let bench = null;
+  try {
+    bench = d.stored && d.computed && d.match !== false ? benchData(d.stored.hash, d.stored.inputs, d.computed) : null;
+  } catch (e) {
+    console.error("bench data failed:", (e as Error).message);
+  }
   return (
     <div className="frame">
       <div className="frame-head"><h1>Reserve report</h1></div>
@@ -538,7 +547,11 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
         <>
           <Head d={d} />
           <Verdict d={d} path={path} />
-          {d.computed && <LoadChart computed={d.computed} ratioBps={r.ratioBps} />}
+          {bench ? (
+            <AttackBench data={bench} capLabel={d.scenario === "whatif" ? "the scenario's cap" : "today's cap"} />
+          ) : (
+            d.computed && <LoadChart computed={d.computed} ratioBps={r.ratioBps} />
+          )}
           {d.computed && d.computed.ladder.length > 0 && <Ladder c={d.computed} d={d} path={path} />}
           {!d.computed && d.inputsNote && (
             <p className="state-note" role="status"><span>{d.inputsNote} The figures above are the onchain report&apos;s.</span></p>

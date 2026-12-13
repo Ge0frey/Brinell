@@ -79,3 +79,6 @@ export const explorerTx = (sig: string, cluster: "devnet" | "mainnet" = "devnet"
   `https://explorer.solana.com/tx/${sig}${cluster === "devnet" ? "?cluster=devnet" : ""}`;
 export const explorerAddress = (a: string, cluster: "devnet" | "mainnet" = "devnet") =>
   `https://explorer.solana.com/address/${a}${cluster === "devnet" ? "?cluster=devnet" : ""}`;
+
+/** Like usdCompact, with billions: "$1.01B". */
+export const usdBig = (v: number, signed = false): string => (Math.abs(v) >= 1e9 ? `${signed && v < 0 ? MINUS : ""}$${(Math.abs(v) / 1e9).toFixed(2)}B` : usdCompact(v, signed));

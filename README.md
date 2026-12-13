@@ -19,6 +19,9 @@ Lending markets set deposit caps in periodic reviews, and the liquidity behind a
 | What-if check: any mint, priced from a pool Coingecko lists, at your LTV and cap | Works. A simulated listing, never published | `apps/web/lib/what-if.ts` |
 | The What-if reserve: PST from its Orca pool alone, without Scope's clamp | Simulated settings on real pools, labeled "not live" | `packages/collect/src/scenarios.ts` |
 | Recompute: re-hash a report's published inputs, re-run the engine, compare with the onchain figures | Works on reports under 24 h old | `packages/engine/src/verify.ts`, `test/verify.test.ts`; `pnpm recompute` |
+| Attack bench: drag the push over the source pool's real depth and watch cost against gain; move the cap and watch the verdict turn at the safe cap | Works on every report with stored inputs and on the replay; the gain is the engine's own search re-run in the browser, and gives the published reading at today's cap | `apps/web/app/components/AttackBench.tsx`, `lib/bench.ts`, `lib/bench-math.ts`; `test/bench.test.ts` |
+| The attack, played: the Solend USDH loss step by step, every swap, feed round and borrow, with Brinell's verdict pinned before the first swap | Rebuilt from the fixture's transactions; the swaps land on the recorded balances | `apps/web/app/(screens)/replay/ReplayTape.tsx`, `lib/replay.ts`; `test/replay-tape.test.ts` |
+| Kamino map: every active Kamino collateral reserve (286 in 159 markets), sized at Coingecko's price, colored by what its price reads; the engine's verdict where a pool a push moves sets it | Works on mainnet data; scanned hourly by its own workflow, with a snapshot shipped with the app | `packages/collect/src/kamino-map.ts`, `apps/keeper/src/map.ts`, `/map`, `/api/map`; `test/treemap.test.ts` |
 
 ## Screens
 | | |
@@ -27,12 +30,17 @@ Lending markets set deposit caps in periodic reviews, and the liquidity behind a
 | **Markets** | **Report** (What-if, 13 Dec 2026) |
 | ![Solend USDH replay](docs/screenshots/replay.png) | ![Vault check](docs/screenshots/vault.png) |
 | **Replay:** Solend USDH | **Vault check:** accepted, and refused by `assert_safe` |
+| ![Attack bench](docs/screenshots/bench.png) | ![The attack, played](docs/screenshots/tape.png) |
+| **Attack bench:** drag the push, move the cap | **The attack, played:** Solend USDH, swap by swap |
+| ![Kamino map](docs/screenshots/map.png) | |
+| **Kamino map:** every collateral reserve, by what its price reads | |
 
 ## How Coingecko API is used
 Coingecko's onchain data for Solana (`packages/collect/src/coingecko.ts`) enters each computed cost:
 - **`/onchain/networks/solana/tokens/{mint}/pools`, then `/pools/multi/{addresses}`:** the collateral's pools and balances. The source pool's record prices the token a push pays (`inputs.ts`). The other pools are what arbitrageurs drain during a steady hold. They also fill the pools table and the What-if check's choices.
 - **`/onchain/networks/solana/tokens/{mint}/trades/range`:** 24 hours of trades: the outside selling a steady hold absorbs, anomalous trades left out and counted.
 - **`/coins/{id}/ohlc/range` (hourly):** USDH's price path around the replayed attack.
+- **`/onchain/simple/networks/solana/token_price/{addresses}`:** the Kamino map values every collateral reserve's deposits at Coingecko's onchain price, 30 mints a call. klend's own stored price can be any number in a test market, so a mint Coingecko doesn't price is counted, not sized.
 
 The engine takes the cheaper of a steady hold and 30-second spikes, which Coingecko's data doesn't price; spikes won in the What-if report above. Results are cached an hour and kept 24 hours as a fallback, with the fetch time shown. "Powered by Coingecko" sits beside the data; Brinell's figures are labeled "Computed by Brinell, not a Coingecko field".
 
@@ -57,12 +65,12 @@ Start here:
 | `packages/engine` | Pure maths: pool depth (tick, bin, constant-product, StableSwap), TWAP holds, the report, the hash |
 | `packages/collect` | Readers: Kamino, Scope, pools, Coingecko, Jupiter cross-check, devnet, the replay |
 | `apps/web` | Next.js screens (`app/(screens)`) and API routes |
-| `apps/keeper` | Computes and publishes reports (`.github/workflows/keeper.yml`) |
+| `apps/keeper` | Computes and publishes reports (`.github/workflows/keeper.yml`); scans Kamino for the map (`src/map.ts`, `.github/workflows/map.yml`) |
 | `apps/cli` | `recompute`, `verify-replay` |
 | `programs` | The `brinell` and `brinell_vault` Anchor programs, with LiteSVM tests |
 | `fixtures/replay`, `docs` | The Solend USDH fixture; depth check; integration guide; screenshots |
 
-Comments tag features F2–F15, screens SC1–SC7 (Markets, Report, What-if, Replay, Vault check, Method, Recompute CLI) and the model's assumptions A4, A5, A10 (listed on `/method`).
+Comments tag features F2–F15, screens SC1–SC7 (plus the Kamino map at `/map`) (Markets, Report, What-if, Replay, Vault check, Method, Recompute CLI) and the model's assumptions A4, A5, A10 (listed on `/method`).
 
 ## Judging criteria
 | Criterion | What we built | Where to look |
@@ -114,27 +122,22 @@ Your own devnet setup (`pnpm --filter @brinell/keeper run setup-devnet`) shows f
 ```bash
 pnpm dev                          # http://localhost:3210
 pnpm recompute --fixture replay   # offline, no keys
+pnpm --filter @brinell/keeper map # rescan Kamino for /map (mainnet + Coingecko keys); --out apps/web/data/kamino-map.json refreshes the snapshot
 ```
 The replay recompute prints the path, the ladder and `Unsafe 0.0082× = $1,289 ÷ $155,547 at +300%`. `pnpm recompute --reserve <address> [--scenario whatif]` rebuilds a live report with your keys and checks it against devnet. The "bigint: Failed to load bindings" warning is harmless.
 
 ## Tests
 ```bash
-pnpm test             # 100 tests: depth maths, ladder, safe cap, hash, Recompute, keeper, clients, replay
+pnpm test             # 112 tests: depth maths, ladder, safe cap, hash, Recompute, keeper, clients, replay, bench, replay tape, map layout
 pnpm test:programs    # anchor build, then 20 LiteSVM tests: every error code, the CPI's refusals
 pnpm typecheck && pnpm lint
 ```
 
 ## Demo
-1. Open https://brinell.vercel.app, "Open the markets", and pick the thinnest margin.
-2. Read the verdict, ladder and path; Recompute says "Match".
-3. "Try it in a vault", "Use the demo signer", deposit into both: Live accepts, What-if refuses with UNSAFE (6001), each with its explorer link.
+1. Open `/replay` and press "Play the attack": Saber prints $86.78 for USDH, the feed reads $8.50, Solend lends. Brinell's Unsafe 0.0082× sits above it, computed before the first swap.
+2. Open `/map`: every Kamino collateral reserve, and which ones a pool can move.
+3. Open https://brinell.vercel.app, "Open the markets", and pick the thinnest margin.
+4. Read the verdict; in the attack bench press "Run the push", then drag the cap down to the safe cap and watch the verdict turn. Recompute says "Match".
+5. "Try it in a vault", "Use the demo signer", deposit into both: Live accepts, What-if refuses with UNSAFE (6001), each with its explorer link.
 
-Then `/replay`. Offline, `pnpm recompute --fixture replay` reproduces the replay's verdict.
-
-## Known limitations
-- Kamino only, and only upward pushes. By default the keeper tracks the Sentora Huma PST market: PST (Safe, since Scope clamps its pool to Pyth) and PYUSD (Not pool-priced), plus the What-if reserve.
-- `assert_safe` checks a report's status and ratio; the safe cap is published, not enforced onchain.
-- Verdicts are estimates under stated assumptions (A4, A5, A10 on `/method`); the hold cost takes Coingecko's 24 h selling as the outside flow.
-- Reports go Stale 6 h after a publish (the Live vault then refuses with STALE, 6000), and GitHub hadn't fired the keeper's schedule by 13 Dec. Recompute needs inputs under 24 h old.
-- The liquidity profile drawings are illustrative, and labeled so. The replay's price path is Coingecko's hourly coin OHLC, not the pool's own trades.
-- Coingecko's hackathon access, and so the keeper, ends 31 Dec 2026.
+Then the rest of `/replay`. Offline, `pnpm recompute --fixture replay` reproduces the replay's verdict.

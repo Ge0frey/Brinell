@@ -206,3 +206,26 @@ export function coinHourlyOhlc(coinId: string, from: number, to: number): Promis
     FALLBACK_S,
   );
 }
+
+/**
+ * Coingecko's onchain USD price for each Solana mint, from its pools: 30 mints a call. A mint Coingecko doesn't price
+ * is left out of the map. Uncached: the map scan runs at most hourly.
+ */
+export async function tokenPricesUsd(mints: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const unique = [...new Set(mints)];
+  for (let i = 0; i < unique.length; i += 30) {
+    const batch = unique.slice(i, i + 30);
+    const body = await get<{ data?: { attributes?: { token_prices?: Record<string, string | null> } } }>(
+      `/simple/networks/${NETWORK}/token_price/${batch.join(",")}`,
+      {},
+    );
+    for (const [mint, p] of Object.entries(body.data?.attributes?.token_prices ?? {})) {
+      const v = p == null ? NaN : Number(p);
+      // Coingecko answers lowercase keys for some networks: match back to the mint as given.
+      const key = batch.find((m) => m.toLowerCase() === mint.toLowerCase()) ?? mint;
+      if (Number.isFinite(v) && v > 0) out.set(key, v);
+    }
+  }
+  return out;
+}
