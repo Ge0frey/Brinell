@@ -26,14 +26,14 @@ Lending markets set deposit caps in periodic reviews, and the liquidity behind a
 ## Screens
 | | |
 |---|---|
-| ![Markets overview](docs/screenshots/markets.png) | ![A What-if report](docs/screenshots/report.png) |
-| **Markets** | **Report** (What-if, 13 Dec 2026) |
-| ![Solend USDH replay](docs/screenshots/replay.png) | ![Vault check](docs/screenshots/vault.png) |
-| **Replay:** Solend USDH | **Vault check:** accepted, and refused by `assert_safe` |
-| ![Attack bench](docs/screenshots/bench.png) | ![The attack, played](docs/screenshots/tape.png) |
-| **Attack bench:** drag the push, move the cap | **The attack, played:** Solend USDH, swap by swap |
-| ![Kamino map](docs/screenshots/map.png) | |
-| **Kamino map:** every collateral reserve, by what its price reads | |
+| ![Landing](docs/screenshots/landing.png) | ![Markets overview](docs/screenshots/markets.png) |
+| **Landing:** the claim, then the ladder pressed as you scroll | **Markets** |
+| ![A What-if report](docs/screenshots/report.png) | ![Attack bench](docs/screenshots/bench.png) |
+| **Report** (What-if, 13 Dec 2026) | **Attack bench:** drag the push, move the cap |
+| ![Solend USDH replay](docs/screenshots/replay.png) | ![The attack, played](docs/screenshots/tape.png) |
+| **Replay:** Solend USDH | **The attack, played:** Solend USDH, swap by swap, to the bad debt |
+| ![Vault check](docs/screenshots/vault.png) | ![Kamino map](docs/screenshots/map.png) |
+| **Vault check:** accepted, and refused by `assert_safe` | **Kamino map:** every collateral reserve, by what its price reads |
 
 ## How Coingecko API is used
 Coingecko's onchain data for Solana (`packages/collect/src/coingecko.ts`) enters each computed cost:
@@ -64,7 +64,7 @@ Start here:
 |---|---|
 | `packages/engine` | Pure maths: pool depth (tick, bin, constant-product, StableSwap), TWAP holds, the report, the hash |
 | `packages/collect` | Readers: Kamino, Scope, pools, Coingecko, Jupiter cross-check, devnet, the replay |
-| `apps/web` | Next.js screens (`app/(screens)`) and API routes |
+| `apps/web` | Next.js landing (`app/page.tsx`), screens (`app/(screens)`) and API routes |
 | `apps/keeper` | Computes and publishes reports (`.github/workflows/keeper.yml`); scans Kamino for the map (`src/map.ts`, `.github/workflows/map.yml`) |
 | `apps/cli` | `recompute`, `verify-replay` |
 | `programs` | The `brinell` and `brinell_vault` Anchor programs, with LiteSVM tests |
