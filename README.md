@@ -13,7 +13,7 @@ Lending markets set deposit caps in periodic reviews, and the liquidity behind a
 | Attack-cost ladder: each push from the pool's exact depth, held against arbitrage and selling as long as the TWAP check demands; profit at today's LTV and caps; margin; safe cap | Works; the hold cost is a labeled estimate | `packages/engine/src/attack.ts`; `docs/depth-check.md` (10 of 10 pools within 1.09× of Jupiter); `test/attack.test.ts` |
 | Reports onchain, one per market, reserve and scenario, keeper-written; `assert_safe` refuses with 6000–6003 | Works on devnet | `programs/brinell/src/instructions/`; one test per code in `programs/brinell/tests/guard.rs` |
 | Two sample vaults whose deposit calls `assert_safe` | Works on devnet: Live accepts, What-if refuses 6001 (test tokens, no value) | `programs/brinell_vault/src/lib.rs`, `tests/deposit.rs`; Vault check |
-| Keeper: recomputes each tracked reserve, retries a failure once then skips it, publishes changes | Works when run. Scheduled every 15 min on GitHub Actions, which hadn't fired it by 13 Dec | `apps/keeper/src/run.ts`, `test/run.test.ts`; `.github/workflows/keeper.yml` |
+| Keeper: recomputes each tracked reserve, retries a failure once then skips it, publishes changes | Works on devnet: scheduled every 15 min on GitHub Actions, and run by hand with `gh workflow run keeper.yml`; `/api/health` shows its last run | `apps/keeper/src/run.ts`, `test/run.test.ts`; `.github/workflows/keeper.yml` |
 | Under review: a Live reserve that computes Unsafe is published with figures withheld; `assert_safe` refuses it | Tested with a forced Under review report; no live reserve is Unsafe today | `guard.rs` (`under_review_fails_closed_6001`); `apps/keeper/src/run.ts` |
 | Solend USDH replay, rebuilt from the attack's mainnet transactions | Seeded from onchain history; each value links its transaction | `fixtures/replay/solend-usdh.json`; `pnpm --filter @brinell/cli verify-replay` re-reads all 24 |
 | What-if check: any mint, priced from a pool Coingecko lists, at your LTV and cap | Works. A simulated listing, never published | `apps/web/lib/what-if.ts` |
@@ -45,7 +45,7 @@ Coingecko's onchain data for Solana (`packages/collect/src/coingecko.ts`) enters
 The engine takes the cheaper of a steady hold and 30-second spikes, which Coingecko's data doesn't price; spikes won in the What-if report above. Results are cached an hour and kept 24 hours as a fallback, with the fetch time shown. "Powered by Coingecko" sits beside the data; Brinell's figures are labeled "Computed by Brinell, not a Coingecko field".
 
 ## How Solana is used
-- **Mainnet reads** (`packages/collect/src`): Kamino reserves and markets, Scope's configuration and prices (`kamino.ts`, `scope.ts`, `oracle-path.ts`), the source pool's ticks at the report's slot (Orca, Raydium CLMM: `pools.ts`), and Meteora DLMM bins in the What-if check (`meteora.ts`).
+- **Mainnet reads** (`packages/collect/src`): every klend reserve for the Kamino map (`kamino-map.ts`), Kamino reserves and markets, Scope's configuration and prices (`kamino.ts`, `scope.ts`, `oracle-path.ts`), the source pool's ticks at the report's slot (Orca, Raydium CLMM: `pools.ts`), and Meteora DLMM bins in the What-if check (`meteora.ts`).
 - **Two Anchor programs on devnet:** `brinell` (`BS8rjoTn8Xh6b2Uq1hVGWojejaiLJDHs5CiA28mgL56N`) stores reports (`publish_report`, keeper only) and checks them (`assert_safe`). `brinell_vault` (`EhfXYj7j9QmfM4baxYrjRHVHFADUVTmoosvDPHetppRi`) calls `assert_safe` by CPI before it accepts a deposit. [docs/integration.md](docs/integration.md): the call from your program, its errors, every devnet address.
 - **Wallets:** a visitor's own devnet wallet (Solana Wallet Adapter) or the app's demo signer. Each publish and deposit links to the explorer.
 
@@ -70,17 +70,17 @@ Start here:
 | `programs` | The `brinell` and `brinell_vault` Anchor programs, with LiteSVM tests |
 | `fixtures/replay`, `docs` | The Solend USDH fixture; depth check; integration guide; screenshots |
 
-Comments tag features F2–F15, screens SC1–SC7 (plus the Kamino map at `/map`) (Markets, Report, What-if, Replay, Vault check, Method, Recompute CLI) and the model's assumptions A4, A5, A10 (listed on `/method`).
+Comments tag features F2–F15, screens SC1–SC7 (Markets, Report, What-if, Replay, Vault check, Method, Recompute CLI) and the model's assumptions A4, A5, A10 (listed on `/method`). The Kamino map is at `/map`.
 
 ## Judging criteria
 | Criterion | What we built | Where to look |
 |---|---|---|
-| Usefulness: "a real problem for a specific user" | The largest Kamino deposit cap at which faking a collateral's price doesn't pay | Any report; the replay |
-| Coingecko data at work | Prices the token a push pays and the steady hold; lists the pools; OHLC for the replay | [How Coingecko API is used](#how-coingecko-api-is-used) |
+| Usefulness: "a real problem for a specific user" | The largest Kamino deposit cap at which faking a collateral's price doesn't pay, and a map of which Kamino collateral a pool can move at all | Any report; the attack bench; `/map`; the replay |
+| Coingecko data at work | Prices the token a push pays and the steady hold; lists the pools; OHLC for the replay; values every Kamino collateral reserve on the map | [How Coingecko API is used](#how-coingecko-api-is-used) |
 | Execution: "a judge can run it from the README" | Live app, setup below, an offline recompute without keys | `pnpm recompute --fixture replay`; `pnpm test` |
 | Solana integration | Mainnet reads, two devnet programs, a vault that refuses by CPI, wallet deposits | [How Solana is used](#how-solana-is-used) |
-| Design and demo | Verdict first; every figure with its formula and source | The screens above |
-| "Are the numbers right, and is the risk handled?" | Each figure shows its formula and inputs, recomputes to the onchain hash, and is a labeled estimate | `verify.test.ts`; `docs/depth-check.md`; Recompute on any report |
+| Design and demo | Verdict first; every figure with its formula and source; drag the push and the cap on the attack bench; play the Solend attack swap by swap | The screens above |
+| "Are the numbers right, and is the risk handled?" | Each figure shows its formula and inputs, recomputes to the onchain hash, and is a labeled estimate; the attack bench re-runs the engine in the browser and shows it matches the published reading | `verify.test.ts`; `bench.test.ts`; `docs/depth-check.md`; Recompute on any report |
 
 ## Tech stack
 All written for the event (first commit 12 Dec 2026), with no template, starter kit or Builder Kit recipe.
@@ -109,10 +109,10 @@ Add the keys you have to `.env`. The app starts with none, and each screen says 
 
 | Variable | Needed for | Where to get it |
 |---|---|---|
-| `MAINNET_RPC_URL` | Kamino, Scope and pool reads | Helius Free |
-| `COINGECKO_API_KEY` | What-if check, `recompute --reserve` | Coingecko Analyst |
+| `MAINNET_RPC_URL` | Kamino, Scope and pool reads; the map scan | Helius Free |
+| `COINGECKO_API_KEY` | Keeper, What-if check, `recompute --reserve`, the map scan | Coingecko Analyst |
 | `DEVNET_RPC_URL` | Optional (public devnet) | Helius Free |
-| `UPSTASH_REDIS_REST_URL`, `_TOKEN` | Recompute on the web | Upstash |
+| `UPSTASH_REDIS_REST_URL`, `_TOKEN` | Recompute on the web, keeper status, the latest map scan (without it `/map` shows the snapshot shipped with the app) | Upstash |
 | `LIVE_VAULT`, `WHATIF_VAULT` | Vault check | Prefilled |
 | `DEMO_SIGNER_KEYPAIR`, `KEEPER_KEYPAIR`, `TRACKED_MARKETS` | Demo signer, keeper | Your own keys |
 
