@@ -106,12 +106,21 @@ function periodIn(e: ScopeEntry): string | null {
 
 const guardText = (e: ScopeEntry) => flatten(e, 0, [])[0]!.guard;
 
-let feedsCache: { at: number; feeds: Map<string, ScopeFeed> } | null = null;
+let feedsCache: { at: number; feeds: Promise<Map<string, ScopeFeed>> } | null = null;
 
-/** Scope's configurations change rarely: read them at most every 10 minutes. Prices are read fresh. */
+/**
+ * Scope's configurations change rarely: read them at most every 10 minutes, and once for requests that overlap.
+ * Prices are read fresh.
+ */
 async function scopeFeed(rpc: MainnetRpc, prices: string): Promise<ScopeFeed | null> {
-  if (!feedsCache || Date.now() - feedsCache.at > 600_000) feedsCache = { at: Date.now(), feeds: await fetchScopeFeeds(rpc) };
-  const feed = feedsCache.feeds.get(prices);
+  if (!feedsCache || Date.now() - feedsCache.at > 600_000) {
+    const entry = { at: Date.now(), feeds: fetchScopeFeeds(rpc) };
+    feedsCache = entry;
+    entry.feeds.catch(() => {
+      if (feedsCache === entry) feedsCache = null;
+    });
+  }
+  const feed = (await feedsCache.feeds).get(prices);
   return feed ? loadPrices(rpc, feed) : null;
 }
 

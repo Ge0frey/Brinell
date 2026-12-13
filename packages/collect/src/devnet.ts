@@ -256,8 +256,19 @@ export async function sendDeposit(connection: Connection, signer: Keypair, v: On
   const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
   const tx = new Transaction({ feePayer: signer.publicKey, blockhash, lastValidBlockHeight }).add(ix);
   tx.sign(signer);
-  const signature = await connection.sendRawTransaction(tx.serialize(), { skipPreflight: true, maxRetries: 3 });
+  return sendAndWatch(connection, tx.serialize(), waitMs);
+}
+
+type SendConnection = Pick<Connection, "sendRawTransaction" | "getSignatureStatuses" | "getTransaction">;
+
+/**
+ * Sends a signed transaction and watches it until it is confirmed or `waitMs` passes. Devnet nodes sometimes drop a
+ * transaction, so the same signed bytes go out again every `resendMs`: one signature, so it lands at most once.
+ */
+export async function sendAndWatch(connection: SendConnection, raw: Buffer | Uint8Array, waitMs = 25_000, resendMs = 2_000, pollMs = 1_000): Promise<DepositResult> {
+  const signature = await connection.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 3 });
   const deadline = Date.now() + waitMs;
+  let resendAt = Date.now() + resendMs;
   while (Date.now() < deadline) {
     const { value } = await connection.getSignatureStatuses([signature]);
     const st = value[0];
@@ -266,7 +277,11 @@ export async function sendDeposit(connection: Connection, signer: Keypair, v: On
       const t = await connection.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
       return { signature, state: "refused", errorCode: errorNumber(t?.meta?.logMessages) };
     }
-    await new Promise((r) => setTimeout(r, 1000));
+    if (!st && Date.now() >= resendAt) {
+      resendAt = Date.now() + resendMs;
+      await connection.sendRawTransaction(raw, { skipPreflight: true, maxRetries: 0 }).catch(() => {});
+    }
+    await new Promise((r) => setTimeout(r, pollMs));
   }
   return { signature, state: "pending", errorCode: null };
 }

@@ -94,12 +94,16 @@ export async function fetchScopeFeeds(rpc: MainnetRpc): Promise<Map<string, Scop
     config: c.pubkey,
     data: getConfigurationDecoder().decode(Buffer.from(c.account.data[0], "base64")),
   }));
+  // Every configuration's mappings and token names in as few requests as the RPC allows (100 accounts each).
+  const addrs = decoded.flatMap(({ data }) => [data.oracleMappings, data.tokensMetadata]);
+  const accounts: Awaited<ReturnType<ReturnType<MainnetRpc["getMultipleAccounts"]>["send"]>>["value"] = [];
+  for (let i = 0; i < addrs.length; i += 100) {
+    accounts.push(...(await rpc.getMultipleAccounts(addrs.slice(i, i + 100), { encoding: "base64" }).send()).value);
+  }
   const feeds = new Map<string, ScopeFeed>();
-  for (const { config, data } of decoded) {
-    const res = await rpc
-      .getMultipleAccounts([data.oracleMappings, data.tokensMetadata], { encoding: "base64" })
-      .send();
-    const [m, t] = res.value;
+  for (const [k, { config, data }] of decoded.entries()) {
+    const m = accounts[2 * k];
+    const t = accounts[2 * k + 1];
     if (!m) continue;
     const mappings = getOracleMappingsDecoder().decode(Buffer.from(m.data[0], "base64"));
     const names = t
