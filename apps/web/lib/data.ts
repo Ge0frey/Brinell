@@ -85,20 +85,30 @@ export const isTestMarket = (market: string) => market === TEST_MARKET.toBase58(
 
 const DEX_LABEL: Record<string, string> = { orca: "Orca Whirlpool", raydium: "Raydium CLMM", meteora: "Meteora DLMM" };
 
-async function kaminoFor(reports: OnchainReport[]) {
+/** Each screen's whole wait: after it, a screen shows what it has read, with Retry, rather than keep loading. */
+const SC1_BUDGET_MS = 10_000;
+const SC2_BUDGET_MS = 15_000;
+const left = (deadline: number) => Math.max(0, deadline - Date.now());
+
+/** The reports' Kamino reserves and market names, read within `ms` for both reads together. */
+function kaminoFor(reports: OnchainReport[], ms = 10_000) {
+  return withTimeout(readKamino(reports), ms, "Kamino read");
+}
+
+async function readKamino(reports: OnchainReport[]) {
   const reserveAddrs = new Set<string>();
   for (const r of reports) reserveAddrs.add(r.scenario === Scenario.WhatIf ? (whatIfFor(r.reserve)?.baseReserve ?? "") : r.reserve);
   reserveAddrs.delete("");
   const rpc = mainnetRpc();
-  const reserves = await withTimeout(fetchReserves(rpc, [...reserveAddrs]), 10_000, "Kamino reserves");
-  const markets = await withTimeout(fetchMarkets(rpc, [...new Set(reserves.map((r) => r.market.toString()))]), 10_000, "Kamino markets");
+  const reserves = await fetchReserves(rpc, [...reserveAddrs]);
+  const markets = await fetchMarkets(rpc, [...new Set(reserves.map((r) => r.market.toString()))]);
   return {
     reserves: new Map(reserves.map((r) => [r.address.toString(), r])),
     marketNames: new Map(markets.map((m) => [m.address.toString(), m.name])),
   };
 }
 
-function collateral(r: OnchainReport, k: Awaited<ReturnType<typeof kaminoFor>> | null, now: number): Collateral {
+function collateral(r: OnchainReport, k: Awaited<ReturnType<typeof readKamino>> | null, now: number): Collateral {
   const w = r.scenario === Scenario.WhatIf ? whatIfFor(r.reserve) : null;
   const base: KaminoReserve | undefined = k?.reserves.get(w ? w.baseReserve : r.reserve);
   const ageS = Math.max(0, now - r.publishedAt);
@@ -133,23 +143,28 @@ let lastGood: MarketsData | null = null;
 
 export async function loadMarkets(): Promise<MarketsData> {
   const now = Math.floor(Date.now() / 1000);
+  const deadline = Date.now() + SC1_BUDGET_MS;
+  // The keeper's run record lives in the input store, not on devnet: read alongside, and shown even when devnet isn't.
+  const keeperRunP = withTimeout(loadKeeperRun(), 5_000, "keeper status").catch(() => null);
   let reports: OnchainReport[];
   try {
-    reports = (await withTimeout(fetchReports(devnetConnection()), 10_000, "devnet reports")).filter(listed);
+    reports = (await withTimeout(fetchReports(devnetConnection()), SC1_BUDGET_MS, "devnet reports")).filter(listed);
   } catch (e) {
     console.error("devnet read failed:", (e as Error).message);
-    return { ...(lastGood ?? { rows: [], readAt: now, kaminoError: null, lastPublishedAt: null, keeperRun: null }), devnetError: "Devnet couldn't be read." };
+    const keeperRun = await keeperRunP;
+    const base = lastGood ?? { rows: [], readAt: now, kaminoError: null, lastPublishedAt: null, keeperRun: null };
+    return { ...base, keeperRun: keeperRun ?? base.keeperRun, devnetError: "Devnet couldn't be read." };
   }
-  let k: Awaited<ReturnType<typeof kaminoFor>> | null = null;
+  let k: Awaited<ReturnType<typeof readKamino>> | null = null;
   let kaminoError: string | null = null;
   try {
-    k = await kaminoFor(reports);
+    k = await kaminoFor(reports, left(deadline));
   } catch (e) {
     console.error("Kamino read failed:", (e as Error).message);
     kaminoError = "Kamino couldn't be read.";
   }
   const rows = reports.map((r) => collateral(r, k, now));
-  const keeperRun = await withTimeout(loadKeeperRun(), 5_000, "keeper status").catch(() => null);
+  const keeperRun = await keeperRunP;
   const data: MarketsData = {
     rows,
     readAt: now,
@@ -181,11 +196,11 @@ export interface ReportData extends Collateral {
 /** Re-running the engine on the same inputs gives the same answer, so keep it per hash. */
 const computedCache = new Map<string, Computed>();
 
-async function storedFor(r: OnchainReport): Promise<Pick<ReportData, "stored" | "inputsNote" | "inputsState" | "computed" | "match">> {
+async function storedFor(r: OnchainReport, ms = 8_000): Promise<Pick<ReportData, "stored" | "inputsNote" | "inputsState" | "computed" | "match">> {
   if (/^0+$/.test(r.inputsHash) || r.engineVersion === 0) return { stored: null, inputsNote: null, inputsState: "none", computed: null, match: null };
   let stored: StoredInputs | null;
   try {
-    stored = await withTimeout(loadInputs(r.inputsHash), 8_000, "input store");
+    stored = await withTimeout(loadInputs(r.inputsHash), Math.min(8_000, ms), "input store");
   } catch (e) {
     console.error("input store read failed:", (e as Error).message);
     return { stored: null, inputsNote: "The input store couldn't be read, so the ladder and inputs behind these figures can't be shown.", inputsState: "store", computed: null, match: null };
@@ -208,14 +223,21 @@ async function storedFor(r: OnchainReport): Promise<Pick<ReportData, "stored" | 
 
 export async function loadReport(reserve: string, scenario: ScenarioName): Promise<ReportData | null> {
   const now = Math.floor(Date.now() / 1000);
+  const deadline = Date.now() + SC2_BUDGET_MS;
   const want = scenario === "whatif" ? Scenario.WhatIf : Scenario.Live;
   const connection = devnetConnection();
   const reports = await withTimeout(fetchReports(connection), 10_000, "devnet reports");
   const r = reports.filter(listed).find((x) => x.reserve === reserve && x.scenario === want);
   if (!r) return null;
-  let k: Awaited<ReturnType<typeof kaminoFor>> | null = null;
+  // The last publish and the stored inputs come from devnet and the store: read them while mainnet is read.
+  const sideP = Promise.all([
+    withTimeout(lastPublishSignature(connection, new PublicKey(r.address)), Math.min(10_000, left(deadline)), "last publish").catch(() => null),
+    storedFor(r, left(deadline)),
+  ]);
+  sideP.catch(() => {}); // awaited below; this only keeps an early failure from counting as unhandled meanwhile
+  let k: Awaited<ReturnType<typeof readKamino>> | null = null;
   try {
-    k = await kaminoFor([r]);
+    k = await kaminoFor([r], Math.min(10_000, left(deadline)));
   } catch (e) {
     console.error("Kamino read failed:", (e as Error).message);
   }
@@ -226,16 +248,13 @@ export async function loadReport(reserve: string, scenario: ScenarioName): Promi
   const base = k?.reserves.get(w ? w.baseReserve : reserve);
   if (base && !w) {
     try {
-      path = await withTimeout(traceOracle(mainnetRpc(), base), 15_000, "oracle trace");
+      path = await withTimeout(traceOracle(mainnetRpc(), base), left(deadline), "oracle trace");
     } catch (e) {
       console.error("oracle trace failed:", (e as Error).message);
       pathError = "The oracle path couldn't be traced from mainnet right now.";
     }
   }
-  const [lastPublish, inputs] = await Promise.all([
-    withTimeout(lastPublishSignature(connection, new PublicKey(r.address)), 10_000, "last publish").catch(() => null),
-    storedFor(r),
-  ]);
+  const [lastPublish, inputs] = await sideP;
   return { ...c, path, pathError, lastPublish, ...inputs };
 }
 
@@ -262,7 +281,7 @@ export async function loadVaults(): Promise<VaultView[]> {
     if (!v) continue;
     const r = await withTimeout(fetchReport(connection, new PublicKey(v.report)), 10_000, "report");
     if (!r) continue;
-    let k: Awaited<ReturnType<typeof kaminoFor>> | null = null;
+    let k: Awaited<ReturnType<typeof readKamino>> | null = null;
     try {
       k = await kaminoFor([r]);
     } catch {

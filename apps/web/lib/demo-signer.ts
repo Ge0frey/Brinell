@@ -2,7 +2,7 @@
 // test tokens to visitors' wallets. Its key never leaves the server. Each visitor gets 10 deposits an hour, and
 // each visitor and each wallet 3 test-token mints an hour, within 60 mints an hour for everyone: a wallet's first
 // mint makes the signer pay for its token account. Counted in Redis when it is configured (shared by every server
-// instance), otherwise in this instance's memory.
+// instance), otherwise, or while Redis can't be reached, in this instance's memory.
 import { cookies } from "next/headers";
 import { keypairFromEnv, redis, TEST_TOKEN_DECIMALS, windowCount, windowTake } from "@brinell/collect";
 import type { Keypair } from "@solana/web3.js";
@@ -50,14 +50,26 @@ function memoryLeft(key: string, limit: number, now: number): number {
 /** Uses left in the rolling hour for a key, in Upstash (or memory when it's off). */
 export async function left(key: string, limit: number, now: number): Promise<number> {
   const r = redis();
-  if (!r) return memoryLeft(key, limit, now);
-  return Math.max(0, limit - (await windowCount(r, key)));
+  if (r) {
+    try {
+      return Math.max(0, limit - (await windowCount(r, key)));
+    } catch (e) {
+      console.error("limit store read failed, counting in memory:", (e as Error).message);
+    }
+  }
+  return memoryLeft(key, limit, now);
 }
 
 /** Counts one use against a key's hour; false when none is left. */
 export async function take(key: string, limit: number, now: number): Promise<boolean> {
   const r = redis();
-  if (r) return (await windowTake(r, key, limit, HOUR_MS / 1000)).ok;
+  if (r) {
+    try {
+      return (await windowTake(r, key, limit, HOUR_MS / 1000)).ok;
+    } catch (e) {
+      console.error("limit store write failed, counting in memory:", (e as Error).message);
+    }
+  }
   if (memoryLeft(key, limit, now) === 0) return false;
   used.get(key)!.push(now);
   return true;

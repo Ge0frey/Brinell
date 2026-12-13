@@ -222,7 +222,7 @@ export function MarketsView({ data }: { data: MarketsData }) {
         <p>
           {data.lastPublishedAt
             ? `Last report published at ${utc(data.lastPublishedAt)}, ${age(now - data.lastPublishedAt)} · ${data.rows.length} report${data.rows.length === 1 ? "" : "s"} on devnet`
-            : "No report published yet"}
+            : data.devnetError ? "The last publish can't be read from devnet right now" : "No report published yet"}
         </p>
         <p>
           {data.keeperRun

@@ -46,6 +46,7 @@ export interface LandingData {
 export async function loadLanding(): Promise<LandingData> {
   const now = Math.floor(Date.now() / 1000);
   const markets = await loadMarkets();
+  if (markets.devnetError) throw new Error(markets.devnetError);
   const row = markets.rows.find((c) => c.scenario === "whatif" && c.report.status !== Status.UnderReview && !isUnbounded(c.report.ratioBps));
   if (!row) throw new Error("no What-if report with a ladder is published");
   const scenario = whatIfFor(row.report.reserve);

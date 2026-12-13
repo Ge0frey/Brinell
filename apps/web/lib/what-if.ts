@@ -81,6 +81,8 @@ export interface WhatIfResult {
     currentCap: string;
   };
   p0: number;
+  /** The pool's other token, the one a push pays, and its USD price: the price now is the pool's price times it. */
+  paid: { symbol: string; usd: number; source: string };
   worst: Move | null;
   ladder: LadderEntry[];
   heuristicMaxX: number | null;
@@ -118,6 +120,7 @@ export async function runWhatIf(params: CheckParams): Promise<WhatIfResult> {
       currentCap: f.currentCap.toString(),
     },
     p0: c.p0,
+    paid: { symbol: b.pool.pair, usd: b.inputs.sourcePool!.paidUsd, source: b.inputs.sourcePool!.paidUsdSource },
     worst: c.worst,
     ladder: c.ladder,
     heuristicMaxX: c.heuristicMaxX,

@@ -324,7 +324,7 @@ function Result({ r }: { r: WhatIfResult }) {
       <div className="wi-foot">
         <p>
           Priced from {r.pool.kind} pool <a className="mono" href={explorerAddress(r.pool.address, "mainnet")}>{short(r.pool.address)}</a> at
-          slot {r.slot.toLocaleString("en-US")}, {price(r.p0)} now. Borrowing against{" "}
+          slot {r.slot.toLocaleString("en-US")}, {price(r.p0)} now: the pool&apos;s price in {r.paid.symbol} × {r.paid.symbol} at {price(r.paid.usd)}, {r.paid.source}. Borrowing against{" "}
           <a href={explorerAddress(r.market.address, "mainnet")}>{r.market.name}</a>
           {r.borrowSymbol && <>, whose deepest borrowable is {r.borrowSymbol}</>}.
         </p>
