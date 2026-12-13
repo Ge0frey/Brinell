@@ -7,11 +7,11 @@ import {
   age, duration, explorerAddress, explorerTx, isUnbounded, pct, price, ratio, short, slot, tokens, usd, usdCompact, usdWhole, utc, utcDay,
 } from "@/lib/format";
 import { FIXED_NOTE } from "@/lib/labels";
-import { LoadChart } from "../../components/Chart";
-import { CopyButton } from "../../components/CopyButton";
-import { Impression } from "../../components/Impression";
-import { CapScale, Reading, StatusWord } from "../../components/Marks";
-import { RetryButton } from "../../components/RetryButton";
+import { LoadChart } from "@/app/components/Chart";
+import { CopyButton } from "@/app/components/CopyButton";
+import { Impression } from "@/app/components/Impression";
+import { CapScale, Reading, StatusWord } from "@/app/components/Marks";
+import { RetryButton } from "@/app/components/RetryButton";
 import { Recompute } from "./Recompute";
 
 export const dynamic = "force-dynamic";

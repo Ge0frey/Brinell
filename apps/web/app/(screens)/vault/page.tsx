@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { loadVaults, type VaultView } from "@/lib/data";
-import { RetryButton } from "../components/RetryButton";
+import { RetryButton } from "@/app/components/RetryButton";
 import { VaultCheck } from "./VaultCheck";
 
 export const dynamic = "force-dynamic";

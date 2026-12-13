@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRINELL_PROGRAM } from "@brinell/collect/vault-ix";
-import { CopyButton } from "../components/CopyButton";
+import { CopyButton } from "@/app/components/CopyButton";
 
 export const metadata: Metadata = { title: "Method and integration · Brinell" };
 

@@ -6,8 +6,8 @@ import { Status } from "@brinell/engine";
 import type { Collateral, MarketsData } from "@/lib/data";
 import { age, isUnbounded, tokens, usd, utc } from "@/lib/format";
 import { FIXED_NOTE, marketShort, ORACLE_LABEL } from "@/lib/labels";
-import { Impression, specimenPush } from "../components/Impression";
-import { Reading, StatusWord } from "../components/Marks";
+import { Impression, specimenPush } from "@/app/components/Impression";
+import { Reading, StatusWord } from "@/app/components/Marks";
 
 const href = (c: Collateral) => `/reserves/${c.report.reserve}?scenario=${c.scenario}`;
 const isPriced = (c: Collateral) => c.report.status !== Status.NotPoolPriced;

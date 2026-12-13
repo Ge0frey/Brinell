@@ -10,7 +10,7 @@ import { Status } from "@brinell/engine";
 import type { VaultView } from "@/lib/data";
 import { age, explorerTx, ratio, short } from "@/lib/format";
 import { FIXED_NOTE } from "@/lib/labels";
-import { Reading, StatusWord } from "../components/Marks";
+import { Reading, StatusWord } from "@/app/components/Marks";
 
 // A wallet's own transactions go through the public devnet endpoint: Wallet Standard reads the cluster from the
 // endpoint's name, and the keyed RPC stays on the server.

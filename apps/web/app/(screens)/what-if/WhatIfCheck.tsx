@@ -6,8 +6,8 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Status, type Move } from "@brinell/engine";
 import type { WhatIfPools, WhatIfResult } from "@/lib/what-if";
 import { duration, explorerAddress, isUnbounded, price, ratio, short, tokens, usd, usdCompact, usdWhole, utc } from "@/lib/format";
-import { Impression } from "../components/Impression";
-import { Reading } from "../components/Marks";
+import { Impression } from "@/app/components/Impression";
+import { Reading } from "@/app/components/Marks";
 
 const BASE58 = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 const COINGECKO = "https://www.coingecko.com/en/api";

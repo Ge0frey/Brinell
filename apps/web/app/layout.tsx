@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Hanken_Grotesk, Martian_Mono } from "next/font/google";
-import { Frame } from "./components/Frame";
 import "./globals.css";
 
 const martianMono = Martian_Mono({
@@ -27,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${martianMono.variable} ${hankenGrotesk.variable}`}>
       <body>
         <a className="skip" href="#main">Skip to content</a>
-        <Frame>{children}</Frame>
+        {children}
       </body>
     </html>
   );

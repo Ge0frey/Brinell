@@ -5,8 +5,8 @@ import Link from "next/link";
 import { explorerAddress, explorerTx, price, ratio, short, slot, tokens, usd, usdCompact, usdWhole } from "@/lib/format";
 import { FIXTURE as F, PATH_FROM, PATH_TO, replayOnchain, replayVerdict } from "@/lib/replay";
 import { Status } from "@brinell/engine";
-import { Impression } from "../components/Impression";
-import { Reading } from "../components/Marks";
+import { Impression } from "@/app/components/Impression";
+import { Reading } from "@/app/components/Marks";
 import { PricePath, type FeedMark } from "./PricePath";
 
 export const dynamic = "force-dynamic";
