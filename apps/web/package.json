@@ -4,11 +4,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next dev --port 3210",
+    "dev": "next dev --port 3210",
     "build": "next build",
     "start": "node --env-file-if-exists=../../.env node_modules/next/dist/bin/next start --port 3210",
     "lint": "eslint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@anchor-lang/core": "1.2.2",
