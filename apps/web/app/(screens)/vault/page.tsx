@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { loadVaults, type VaultView } from "@/lib/data";
 import { RetryButton } from "@/app/components/RetryButton";
 import { VaultCheck } from "./VaultCheck";
+import { PageHead } from "@/app/components/PageHead";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Vault check · Brinell" };
@@ -15,8 +16,11 @@ export default async function VaultPage() {
   }
   return (
     <div className="frame">
-      <div className="frame-head"><h1>Vault check</h1></div>
-      <p className="notice">Two devnet vaults. Each calls <code>assert_safe</code> before it accepts a deposit.</p>
+      <PageHead
+        eyebrow="Check"
+        title="Vault check"
+        sub={<>Two devnet vaults, each calling <code>assert_safe</code> before it accepts a deposit. Deposit into both and watch one refuse.</>}
+      />
       {vaults == null ? (
         <p className="state-note" role="alert">
           <span><strong>Devnet isn&apos;t responding.</strong> The vaults can&apos;t be read right now.</span> <RetryButton />

@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { utcDay } from "@/lib/format";
 import { NO_KEY, REPLAY, WHAT_IF, type Transcript } from "./transcripts";
+import { PageHead } from "@/app/components/PageHead";
 
 export const metadata: Metadata = { title: "Recompute CLI · Brinell" };
 
@@ -47,8 +48,11 @@ function Run({ run, label, role }: { run: Transcript; label: string; role?: "ale
 export default function RecomputePage() {
   return (
     <div className="frame recompute-cli">
-      <div className="frame-head"><h1>Recompute from your own machine</h1></div>
-      <p className="notice">Uses your own Coingecko key and RPC. <code>recompute --fixture replay</code> runs offline.</p>
+      <PageHead
+        eyebrow="Learn"
+        title="Recompute from your own machine"
+        sub={<>Check any published report with your own Coingecko key and RPC. <code>recompute --fixture replay</code> runs offline.</>}
+      />
 
       <Run run={WHAT_IF} label="A run against the PST what-if report" />
 

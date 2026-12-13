@@ -5,6 +5,7 @@ import Link from "next/link";
 import { loadMapData } from "@/lib/kamino-map";
 import { usdBig as usdCompact, utcDay } from "@/lib/format";
 import { KaminoMapView } from "./KaminoMapView";
+import { PageHead } from "@/app/components/PageHead";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Kamino map · Brinell" };
@@ -24,11 +25,16 @@ export default async function MapPage() {
   const poolSafe = count((r) => r.feed === "pool" && r.verdict?.status === "Safe");
   return (
     <div className="frame">
-      <div className="frame-head"><h1>Kamino map</h1></div>
-      <p className="notice">
-        Every active collateral reserve on Kamino, sized by its deposits at Coingecko&apos;s onchain price and colored by what its price reads.
-        Scanned from mainnet {utcDay(map.scannedAt)}{source === "snapshot" ? ", the snapshot shipped with the app" : ""}.
-      </p>
+      <PageHead
+        eyebrow="Monitor"
+        title="Kamino map"
+        sub={
+          <>
+            Every active collateral reserve on Kamino, sized by its deposits at Coingecko&apos;s onchain price and colored by what its price reads.
+            Scanned from mainnet {utcDay(map.scannedAt)}{source === "snapshot" ? ", the snapshot shipped with the app" : ""}.
+          </>
+        }
+      />
 
       <dl className="kmap-stats">
         <div><dt>Collateral, priced</dt><dd className="reading">{usdCompact(total)}</dd><dd className="src">{map.reserves.length} reserves in {map.markets.length} markets</dd></div>

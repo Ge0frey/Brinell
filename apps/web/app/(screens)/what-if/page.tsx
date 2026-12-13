@@ -2,6 +2,7 @@
 // as a published report runs on the server; nothing is published.
 import type { Metadata } from "next";
 import { WhatIfCheck } from "./WhatIfCheck";
+import { PageHead } from "@/app/components/PageHead";
 
 export const metadata: Metadata = { title: "What-if check · Brinell" };
 
@@ -10,8 +11,11 @@ export default async function WhatIfPage({ searchParams }: PageProps<"/what-if">
   const mint = typeof sp.mint === "string" ? sp.mint.trim() : "";
   return (
     <div className="frame">
-      <div className="frame-head"><h1>What-if check</h1></div>
-      <p className="notice">Runs the engine on parameters you choose. Nothing is published.</p>
+      <PageHead
+        eyebrow="Check"
+        title="What-if check"
+        sub="Price a proposed listing: any mint, any pool Coingecko lists, at the LTV and cap you choose. The same engine runs; nothing is published."
+      />
       <WhatIfCheck initialMint={mint} />
     </div>
   );

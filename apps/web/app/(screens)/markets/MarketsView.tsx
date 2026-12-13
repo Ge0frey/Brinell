@@ -179,7 +179,7 @@ export function MarketsView({ data }: { data: MarketsData }) {
         <div className="mint-form">
           <label className="field-ctl">
             <span>Paste a mint</span>
-            <input className="mono-in" type="text" placeholder="Token mint address" autoComplete="off" spellCheck={false} value={mint} onChange={(e) => setMint(e.target.value)} />
+            <input className="mono-in" type="text" placeholder="Paste a token mint" autoComplete="off" spellCheck={false} value={mint} onChange={(e) => setMint(e.target.value)} />
           </label>
           <button className="btn btn-outline" type="submit">Open</button>
           <p className="mint-msg" aria-live="polite">

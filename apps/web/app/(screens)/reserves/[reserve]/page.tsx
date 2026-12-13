@@ -14,6 +14,7 @@ import { CopyButton } from "@/app/components/CopyButton";
 import { Impression } from "@/app/components/Impression";
 import { CapScale, Reading, StatusWord } from "@/app/components/Marks";
 import { RetryButton } from "@/app/components/RetryButton";
+import { PageHead } from "@/app/components/PageHead";
 import { Recompute } from "./Recompute";
 
 export const dynamic = "force-dynamic";
@@ -24,25 +25,35 @@ const Attribution = ({ lead }: { lead?: string }) => (
   <span className="attr">{lead}<a href={COINGECKO}>Powered by Coingecko</a></span>
 );
 
-function Head({ d, status }: { d: ReportData; status?: boolean }) {
+/** The report's title, its actions, and the facts that place it: reserve, market, scenario, slot or status, age. */
+function Head({ d }: { d: ReportData }) {
   return (
-    <div className="rep-head">
-      <dl className="fields">
-        <div className="fld"><dt>Reserve</dt><dd>{d.token}</dd></div>
-        <div className="fld"><dt>Market</dt><dd>{d.marketName}</dd></div>
-        <div className="fld"><dt>Scenario</dt><dd>{d.scenario === "whatif" ? "What-if" : "Live"}</dd></div>
-        {status ? (
-          <div className="fld"><dt>Status</dt><dd><StatusWord status={d.report.status} stale={d.stale} /></dd></div>
-        ) : (
-          <div className="fld"><dt>Slot</dt><dd>{slot(d.report.slot)}</dd></div>
-        )}
-        <div className="fld"><dt>Updated</dt><dd>{age(d.ageS)}</dd></div>
-      </dl>
-      <div className="rep-actions">
-        <Link className="btn btn-primary" href={`/vault#${d.scenario}`}>Try it in a vault</Link>
-        <Link className="btn btn-outline" href="/method">Integration</Link>
-      </div>
-    </div>
+    <PageHead
+      eyebrow={<>Reserve report · {d.scenario === "whatif" ? "What-if" : "Live"}</>}
+      title={<>{d.token} <span className="title-dim">on {d.marketName}</span></>}
+      actions={
+        <>
+          <Link className="btn btn-outline" href="/method">Integration</Link>
+          <Link className="btn btn-primary" href={`/vault#${d.scenario}`}>Try it in a vault</Link>
+        </>
+      }
+    />
+  );
+}
+
+function Facts({ d, status }: { d: ReportData; status?: boolean }) {
+  return (
+    <dl className="fields rep-facts">
+      <div className="fld"><dt>Reserve</dt><dd>{d.token}</dd></div>
+      <div className="fld"><dt>Market</dt><dd>{d.marketName}</dd></div>
+      <div className="fld"><dt>Scenario</dt><dd>{d.scenario === "whatif" ? "What-if" : "Live"}</dd></div>
+      {status ? (
+        <div className="fld"><dt>Status</dt><dd><StatusWord status={d.report.status} stale={d.stale} /></dd></div>
+      ) : (
+        <div className="fld"><dt>Slot</dt><dd>{slot(d.report.slot)}</dd></div>
+      )}
+      <div className="fld"><dt>Updated</dt><dd>{age(d.ageS)}</dd></div>
+    </dl>
   );
 }
 
@@ -468,7 +479,7 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
     console.error("report read failed:", (e as Error).message);
     return (
       <div className="frame">
-        <div className="frame-head"><h1>Reserve report</h1></div>
+        <PageHead eyebrow="Report" title="Reserve report" />
         <p className="state-note" role="alert">
           <span><span className="status st-unsafe"><span className="mark" aria-hidden="true" />Devnet couldn&apos;t be read.</span> The report can&apos;t be shown right now.</span> <RetryButton />
         </p>
@@ -479,7 +490,7 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
     const mint = await reserveMint(reserve);
     return (
       <div className="frame">
-        <div className="frame-head"><h1>Reserve report</h1></div>
+        <PageHead eyebrow="Report" title="Reserve report" />
         <div className="empty-box">
           <h2>Brinell doesn&apos;t track this reserve yet</h2>
           <p>Reserve <span className="mono">{short(reserve)}</span> has no published {scenario === "whatif" ? "what-if" : "live"} report.</p>
@@ -502,7 +513,7 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
   }
   return (
     <div className="frame">
-      <div className="frame-head"><h1>Reserve report</h1></div>
+      <Head d={d} />
       {d.fixed && (
         <p className="state-note" role="status">
           <span>
@@ -525,7 +536,7 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
 
       {r.status === Status.UnderReview ? (
         <>
-          <Head d={d} status />
+          <Facts d={d} status />
           <div className="empty-box">
             <h2>Brinell found a potential issue and has told the protocol privately</h2>
             <p>The ladder and figures are withheld until the protocol responds. Until then, <code>assert_safe</code> refuses deposits against this report.</p>
@@ -534,7 +545,7 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
         </>
       ) : r.status === Status.NotPoolPriced ? (
         <>
-          <Head d={d} status />
+          <Facts d={d} status />
           <div className="empty-box">
             <h2>Pool trades can&apos;t move this feed</h2>
             <p>
@@ -545,7 +556,7 @@ export default async function ReservePage({ params, searchParams }: PageProps<"/
         </>
       ) : (
         <>
-          <Head d={d} />
+          <Facts d={d} />
           <Verdict d={d} path={path} />
           {bench ? (
             <AttackBench data={bench} capLabel={d.scenario === "whatif" ? "the scenario's cap" : "today's cap"} />

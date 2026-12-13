@@ -10,6 +10,7 @@ import { Status } from "@brinell/engine";
 import { Impression } from "@/app/components/Impression";
 import { Reading } from "@/app/components/Marks";
 import { PricePath, type FeedMark } from "./PricePath";
+import { PageHead } from "@/app/components/PageHead";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Incident replay · Brinell" };
@@ -49,7 +50,11 @@ export default async function ReplayPage() {
 
   return (
     <div className="frame replay">
-      <div className="frame-head"><h1>Incident replay: Solend USDH</h1></div>
+      <PageHead
+        eyebrow="Learn · November 2022"
+        title="Incident replay: Solend USDH"
+        sub="The attack that left Solend with bad debt, rebuilt from its mainnet transactions and measured by the same engine as a live reserve."
+      />
       <p className="replay-banner">
         <b>Replay, rebuilt from onchain history.</b> The pool&apos;s balances, the feed&apos;s readings and the reserve&apos;s settings come from the
         transactions each one links.

@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BRINELL_PROGRAM } from "@brinell/collect/vault-ix";
 import { CopyButton } from "@/app/components/CopyButton";
+import { PageHead } from "@/app/components/PageHead";
 
 export const metadata: Metadata = { title: "Method and integration · Brinell" };
 
@@ -15,7 +16,11 @@ export default function MethodPage() {
   const program = BRINELL_PROGRAM.toBase58();
   return (
     <div className="frame">
-      <div className="frame-head"><h1>Method and integration</h1></div>
+      <PageHead
+        eyebrow="Learn"
+        title="Method and integration"
+        sub="How each reading is computed, the assumptions that could make it err, and the one call a lending program makes to enforce it."
+      />
       <div className="method">
         <div>
           <p className="lede">Brinell asks one question of each collateral: what would it cost to make the reserve read a higher price, and what would that price let someone borrow?</p>
