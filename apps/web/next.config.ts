@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 import path from "node:path";
 
+// Local runs read the repository's .env; variables already set (as on Vercel) win. `next dev` can't take Node's
+// --env-file flag: it passes the flags to its worker through NODE_OPTIONS, where Node refuses that one.
+try {
+  process.loadEnvFile(path.join(import.meta.dirname, "../../.env"));
+} catch (e) {
+  if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+}
+
 const nextConfig: NextConfig = {
   // The workspace packages ship TypeScript source.
   transpilePackages: ["@brinell/engine", "@brinell/collect"],
