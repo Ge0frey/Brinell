@@ -59,13 +59,17 @@ function pressSteps(d: LandingData): PressStep[] {
   });
 }
 
-function Fallback() {
+function Fallback({ noStore }: { noStore: boolean }) {
   return (
     <section className="hero hero-bare" aria-labelledby="title">
       <div className="hero-text">
         <h1 id="title">Brinell measures what it costs to push a Kamino collateral&apos;s price, and what the push would pay.</h1>
         <div className="hero-side">
-          <p>Brinell&apos;s figures couldn&apos;t be read from devnet just now. The markets read them on every visit.</p>
+          <p>
+            {noStore
+              ? "This server has no input store, which the landing's figures come from. The markets read the reports from devnet on every visit."
+              : "Brinell's figures couldn't be read from devnet just now. The markets read them on every visit."}
+          </p>
           <p className="notice">{NOTICE}</p>
           <Link className="go" href="/markets">Open the markets →</Link>
         </div>
@@ -214,12 +218,14 @@ function Landing({ d }: { d: LandingData }) {
 
 export default async function Home() {
   let d: LandingData | null = null;
+  const noStore = !process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN;
   try {
     d = await landingData();
   } catch (e) {
     console.error("landing read failed:", (e as Error).message);
-    // A regeneration that fails keeps serving the last good page; only the build, with no page yet, shows the fallback.
-    if (process.env.NEXT_PHASE !== PHASE_PRODUCTION_BUILD) throw e;
+    // A regeneration that fails keeps serving the last good page; only the build, with no page yet, shows the
+    // fallback. Without an input store no good page can exist, so the fallback shows then too.
+    if (process.env.NEXT_PHASE !== PHASE_PRODUCTION_BUILD && !noStore) throw e;
   }
   return (
     <>
@@ -234,7 +240,7 @@ export default async function Home() {
           </ul>
         </nav>
       </header>
-      <main id="main">{d ? <Landing d={d} /> : <Fallback />}</main>
+      <main id="main">{d ? <Landing d={d} /> : <Fallback noStore={noStore} />}</main>
       <footer className="foot">
         <p className="close">One CPI, and any vault refuses collateral whose price is cheaper to fake than to respect.</p>
         {d?.keeperRun && (
