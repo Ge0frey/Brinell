@@ -46,6 +46,8 @@ export interface DrawOpts {
   k?: number;
   thin?: number;
   reticle?: boolean;
+  /** Boxes kept free of cells, in the canvas's CSS pixels: the hero's reading tags sit on solid ground. */
+  clear?: { left: number; right: number; top: number; bottom: number }[];
 }
 
 /** Variants by use: specimens draw a smaller dent that grows faster with the push. */
@@ -56,7 +58,7 @@ export const KIND: Record<"spec" | "report" | "replay", DrawOpts> = {
   replay: { base: 0.06, k: 0.008, thin: 0.8 },
 };
 
-function draw(canvas: HTMLCanvasElement, push: number, pool: PoolProfile, opts: DrawOpts) {
+export function drawImpression(canvas: HTMLCanvasElement, push: number, pool: PoolProfile, opts: DrawOpts) {
   const cw = canvas.clientWidth;
   const ch = canvas.clientHeight;
   if (!cw || !ch) return;
@@ -78,9 +80,11 @@ function draw(canvas: HTMLCanvasElement, push: number, pool: PoolProfile, opts: 
   const r = field * Math.min(0.9, (opts.base ?? 0.16) + (opts.k ?? 0.011) * push);
   const rim = cell * 3.2;
   const thin = opts.thin || 1;
+  const clear = opts.clear ?? [];
   for (let y = cell / 2; y < ch; y += cell) {
     for (let x = cell / 2; x < cw; x += cell) {
       if (y < cell || y > ch - cell || x < cell || x > cw - cell) continue;
+      if (clear.some((b) => x > b.left - cell && x < b.right + cell && y > b.top - cell && y < b.bottom + cell)) continue;
       const L = liquidity((x - cx) / (cw * 0.5), pool) * thin;
       const dist = Math.hypot(x - cx, y - cy);
       let f: number;
@@ -140,13 +144,67 @@ export function Impression({
     const canvas = ref.current;
     if (!canvas) return;
     const pool = profileFor(poolKey);
-    const redraw = () => draw(canvas, push, pool, KIND[kind]);
+    const redraw = () => drawImpression(canvas, push, pool, KIND[kind]);
     redraw();
     const ro = new ResizeObserver(redraw);
     ro.observe(canvas);
     return () => ro.disconnect();
   }, [push, poolKey, kind]);
   return <canvas ref={ref} className={className} width={width} height={height} aria-hidden="true" />;
+}
+
+/**
+ * The section: the same pool cut through its middle at the plan's scale, so the dent reads as depth. Columns of
+ * cells as tall as the liquidity, the dent cut into them with its floor lit, and the surface before the push as a
+ * dotted lit line. planW and planH are the plan canvas's size, so both drawings share one dent.
+ */
+export function drawSection(canvas: HTMLCanvasElement, push: number, pool: PoolProfile, planW: number, planH: number) {
+  const cw = canvas.clientWidth;
+  const ch = canvas.clientHeight;
+  if (!cw || !ch || !planW || !planH) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  canvas.width = Math.round(cw * dpr);
+  canvas.height = Math.round(ch * dpr);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, cw, ch);
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--color-dot").trim();
+  const light = css.getPropertyValue("--color-reading").trim();
+  const cell = Math.max(3, Math.round(Math.min(planW, planH) / 52));
+  const r = Math.min(planW, planH) * 0.5 * Math.min(0.9, 0.16 + 0.011 * push) * (cw / planW);
+  const rimW = cell * 3.2;
+  const cx = cw / 2;
+  const base = ch - cell / 2;
+  const thick = ch * 0.7;
+  const sz = cell * 0.82;
+  let surface0 = 0;
+  for (let x = cell / 2; x < cw; x += cell) {
+    const L = liquidity((x - cx) / (cw * 0.5), pool);
+    const t = thick * (0.3 + 0.7 * L);
+    const dist = Math.abs(x - cx);
+    const d = dist < r ? Math.min(t - cell, thick * 0.62 * (1 - (dist / r) * (dist / r))) : 0;
+    const bump = dist >= r && dist < r + rimW ? cell * 1.6 * Math.exp(-Math.pow((dist - r) / (rimW * 0.45), 2)) : 0;
+    const top = base - t + d - bump;
+    if (dist < cell) surface0 = base - t;
+    for (let y = base; y >= top - 0.5; y -= cell) {
+      const lit = y - top < cell && (d > 0 || bump > cell * 0.6);
+      ctx.fillStyle = lit ? light : ink;
+      ctx.globalAlpha = lit ? 1 : 0.3 + 0.6 * L;
+      ctx.fillRect(Math.round(x - sz / 2), Math.round(y - sz / 2), sz, sz);
+    }
+  }
+  // where the surface stood before the push
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = light;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([2, 3]);
+  ctx.beginPath();
+  ctx.moveTo(cx - r, Math.round(surface0) + 0.5);
+  ctx.lineTo(cx + r, Math.round(surface0) + 0.5);
+  ctx.stroke();
+  ctx.setLineDash([]);
 }
 
 /** The dent a specimen shows: the thinner the margin, the larger the dent. */
