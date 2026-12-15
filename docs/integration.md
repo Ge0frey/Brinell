@@ -1,12 +1,17 @@
 # Call `assert_safe` from your program
 
-Brinell's `brinell` program on devnet keeps one `SafetyReport` per Kamino market, reserve and scenario, written only by the keeper. Any program can check one before it accepts a collateral, with one CPI. `programs/brinell_vault` is a complete caller, with tests in `programs/brinell_vault/tests/deposit.rs`.
+Before your program accepts a collateral, it can ask Brinell whether faking that collateral's price would pay. It takes one CPI, reads one account, and fails your transaction if the answer is no.
+
+The `brinell` program on devnet keeps one `SafetyReport` per Kamino market, reserve and scenario, written only by the keeper. `programs/brinell_vault` is a complete caller, with tests in `programs/brinell_vault/tests/deposit.rs`.
+
+**See it on devnet (15 December 2026):** the Live vault [accepted a deposit](https://explorer.solana.com/tx/3CSAwAYB1mNNqjvXcFLqmwyRyee8UxsALuyqkZFHCM9mtRb6fSW4dueiHFgLv3aLFmPEGiDVjz2zbL6HaUzEe9Zx?cluster=devnet), and the What-if vault [refused one](https://explorer.solana.com/tx/5ecfz6GwPznG6pSmSbp2AHpHJQB5EVYxmV6cvgMFfjxyMyNFydQjC5dgkgxaYT4JW2NZodZsb98bsjdBaXMUuEDf?cluster=devnet) with 6001, UNSAFE. Try both at https://brinell.vercel.app/vault.
 
 ## Add the dependency
-As `programs/brinell_vault/Cargo.toml` does:
+From your own repository (Anchor 1.2.2):
 ```toml
-brinell = { path = "../brinell", features = ["cpi"] }
+brinell = { git = "https://github.com/Ge0frey/Brinell", features = ["cpi"] }
 ```
+The sample vault, in this workspace, uses `{ path = "../brinell", features = ["cpi"] }`.
 
 ## The call
 ```rust
@@ -45,6 +50,11 @@ The checks run in this order (`programs/brinell/src/instructions/assert_safe.rs`
 | — | passes | Safe at or above the minimum, or Not pool-priced (no pool trade moves its price) |
 
 Codes 6004–6006 (NOT_KEEPER, SLOT_NOT_INCREASING, INVALID_FIGURES) come only from publishing. A copy of a report held by another program fails Anchor's owner check with 3007 (AccountOwnedByWrongProgram). Each case has a test in `programs/brinell/tests/guard.rs`.
+
+## Set it up for your program
+- **Check your own total too.** The report carries `safe_cap` and `current_cap` in the collateral's base units (`programs/brinell/src/state.rs`), so your program can compare its deposits with them.
+- **Choose `max_age_s`.** It sets how recent a report must be for a deposit to pass. The sample vaults use 6 hours.
+- **Check a report yourself.** Reports are signed by the keeper in Brinell's Config, and anyone can [recompute](model.md#how-it-has-been-checked) one from its published inputs.
 
 ## Devnet addresses
 | What | Address |

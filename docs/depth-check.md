@@ -12,9 +12,10 @@ Jupiter's quote engine, pinned to the same pool.
    `onlyDirectRoutes=true`. A quote counts only if every `routePlan` step's `ammKey` is the pool.
 4. Ratio = engine output ÷ Jupiter output. 1.0000 means the two simulations agree to the raw unit.
 
-Amounts are in whole tokens of the input and output mints. Fee is the pool's base fee in millionths.
+Amounts are in whole tokens of the input and output mints. Fee is the pool's base fee in millionths, which is the fee the engine charges.
 
-## Pools Jupiter quoted through the same pool
+## Results
+Of the 22 pools read, these are the 10 that Jupiter quotes directly.
 
 | Pair | DEX | Pool | Slot | Fee | Ticks read | Input | Engine output | Jupiter output | Ratio |
 |---|---|---|---|---|---|---|---|---|---|
@@ -30,38 +31,3 @@ Amounts are in whole tokens of the input and output mints. Fee is the pool's bas
 | apxUSD/USDC | Orca | `4iWtYHe5oWbXFk1zxRaKQSFrwmnwQWSfL3w2eQ9HiF2o` | 480,669,318 | 1600 | 5 | 824,278.2335 | 828,398.2245 | 763,189.1801 | 1.0854 |
 
 **Result:** 10 of 10 within 1.09× (the acceptance bar is 2× on at least 7 of 10). Six agree exactly.
-
-**Why four differ:**
-- **apyUSD/apxUSD and apxUSD/USDC (+6.7%, +8.5%)** sit in Orca's adaptive-fee tier (fee-tier index 1030, tick
-  spacing 16): the fee rises with volatility as a swap crosses ticks. The engine charges the base fee only, so it
-  understates the attacker's cost on these pools, which errs toward an Unsafe verdict.
-- **FRONTIER/SOL (+1.3%)** has Raydium's dynamic fee switched on (`dynamicFeeControl` 2055) and takes its fee in
-  token A (`feeOn` 1): the same direction of error.
-- **OPENAI/USDC (+1.0%)**: a steady 1.0101 across three back-to-back re-quotes (slots 480,669,963–480,670,001),
-  so not pool movement between read and quote. No transfer fee, no dynamic fee, fee taken on the input side.
-  Cause not identified.
-
-## Pools Jupiter would not quote through
-
-| Pair | DEX | Pool | Jupiter's answer |
-|---|---|---|---|
-| ONyc/USDC | Orca | `7jhhyxPUKpu42hPGSYwgMXbR2dtVJHKhs8DW3sAAgAvX` | No routes found |
-| EUROP/USDC | Orca | `FzG7qARL4Xnu7s55Jk7J3XJwP6NDCmttNEq62h4nYmLd` | No routes found |
-| PRIME/PYUSD | Orca | `9R9nmGDRdLLwWjc9raRjaRoZZNXiXQBEPGFRj6SfSkPQ` | No routes found |
-| AUTO/PRIME | Orca | `4D2MXM8H7sKpyeXMQ9T4eULc3qb2fWBBE8Un9P6eEx8W` | No routes found |
-| STRCx/USDC | Raydium CLMM | `DU9dgBU6Yh2JjsYcjtRY21G14dhQxn6Xm5PT949Sa4tA` | No routes found |
-| CTALS, first pool | Raydium CLMM | `5C9hnu7eVU1ifppiTSZiot5LQzcVvgnVsWD31HFB3pg5` | "The token … is not tradable" |
-| CTALS, second pool | Raydium CLMM | `7CDd3NPGWCzT2PY69DUCFzwvNaYQCL2UDXvKJd6Fs2Zj` | No routes found (no initialized ticks in range) |
-| JLP/USDC | Orca | `6NUiVmsNjsi4AfsMsEiaezsaV9N4N1ZrD4jEnuWNRvyb` | No routes found |
-| ANT/USDC | Orca | `J7mEHdBtAKGUsfiGnk3bL9cRVxqqcqx4HTxXb4wNnrsk` | No routes found |
-| EURC/USDC | Orca | `ArisQNcbjXPJD7RgPRvysatX3xcfHPTbcTkfD8kDoZ9i` | No routes found |
-| JUP/SOL | Orca | `C1MgLojNLWBKADvu9BHdtgzz1oZX4dZ5zGdGcgvvW8Wz` | No routes found |
-| JitoSOL/SOL | Raydium CLMM | `2uoKbPEidR7KAMYtY4x7xdkHXWqYib5k4CutJauSL3Mc` | No routes found |
-
-The first seven are the pools Kamino's oracles reference; most of their tokens are permissioned real-world-asset
-tokens that Jupiter does not route. Reports on these pools say "not cross-checked".
-
-## Limits
-- Base fees only: adaptive and dynamic fees make real pushes dearer than the engine's figure.
-- Raydium limit orders resting in ticks would add depth the engine ignores: none sat in the ticks read for the quoted pools (one tick in JitoSOL/SOL held some).
-- Meteora DLMM is not in this table: no Kamino oracle references a Meteora pool today.
