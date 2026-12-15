@@ -2,13 +2,9 @@
 
 **The Cost of a Fake Price on Solana Lending Markets**
 
-In 2022, an attacker made a one-dollar coin look like it was worth more than eight, borrowed against it, and left the lender, Solend, with [$1.26 million of bad debt](https://www.theblock.co/post/182055/solend-exploited-attack). Moving the price cost them about $1,300.
+In 2022, an attacker made a one-dollar coin appear worth more than eight dollars, borrowed against it, and left Solend with [$1.26 million in bad debt](https://www.theblock.co/post/182055/solend-exploited-attack). Manipulating the price cost just $1,300. This happens when a lending market relies on a price from a pool with too little liquidity. An attacker buys enough tokens to push the price up, borrows against the inflated collateral, and keeps the loan. The cost depends on the pool, while the potential loss depends on the lender's deposit cap, loan-to-value ratio, and available liquidity.
 
-That can happen when a lending market's price comes from a pool small enough to push around. The attacker buys until the price jumps, borrows against collateral that now looks far more valuable, and keeps the loan. What they spend depends on the pool. What they can take depends on the lender's own settings: the deposit cap, the loan-to-value ratio and how much there is to borrow.
-
-Brinell puts a number on both sides. For a token used as collateral, it simulates the push on the pool's real liquidity and adds the cost of holding the fake price until the lender accepts it. Then it compares that total with the most an attacker could borrow. You get a verdict, Safe or Unsafe, and the largest deposit cap where the attack doesn't pay.
-
-The answer goes onchain, on Solana devnet, with a hash of its inputs. Anyone can recompute it, and other programs can refuse an unsafe deposit. You can also test a token before any market lists it, or replay the Solend attack swap by swap.
+Brinell measures both sides. For each collateral token, it simulates the cost of moving the pool's real liquidity and keeping the price inflated long enough for the lender to accept it. It then compares that cost with the maximum amount an attacker could borrow. The result is a clear Safe or Unsafe verdict and the highest deposit cap at which the attack is no longer profitable. The verdict is recorded on Solana alongside a hash of the inputs, allowing anyone to reproduce the result. Other programs can also use it to reject unsafe deposits. Brinell can test tokens before they are listed on a lending market or replay the Solend attack swap by swap.
 
 ## The problem
 Solend's loss on 2 November 2022 took one thin pool. The attacker bought up USDH, a $1 coin, in a single Saber pool and sold most of it back three seconds later. The feed Solend reads had caught the spike, at $8.50, and Solend lent against it. Pushing the pool and unwinding it cost the attacker's wallet 1,282 USDC.
